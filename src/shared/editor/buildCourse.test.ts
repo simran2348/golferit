@@ -64,9 +64,16 @@ const at = (
   rotation: Rotation = 0
 ): EditorItem => ({ kind, col, row, rotation });
 
-/** Starter lane (cols 4-5, rows 3-11) with water painted on some tiles. */
+/** A plain lane: cols 4-5, rows 3-11. */
+const lane = (): CourseDesign => {
+  const tiles: [number, number][] = [];
+  for (let row = 3; row <= 11; row++) tiles.push([4, row], [5, row]);
+  return designOf(tiles, [tee(4, 10), cup(4, 4)]);
+};
+
+/** The lane with water painted on some tiles. */
 const withWater = (cells: [number, number][], extra: EditorItem[]) => {
-  let design = createStarterDesign();
+  let design = lane();
   for (const [col, row] of cells) design = withTile(design, col, row, 'water');
   return { ...design, items: [...design.items, ...extra] };
 };
@@ -85,9 +92,9 @@ describe('buildCourseFromDesign', () => {
 
   test('turns placed obstacles into course obstacles', () => {
     const design: CourseDesign = {
-      ...createStarterDesign(),
+      ...lane(),
       items: [
-        ...createStarterDesign().items,
+        ...lane().items,
         { kind: 'ramp', col: 4, row: 7, rotation: 0 },
         { kind: 'spinner', col: 5, row: 8, rotation: 1 },
         { kind: 'wall', col: 5, row: 5, rotation: 0 },
@@ -101,9 +108,9 @@ describe('buildCourseFromDesign', () => {
 
   test('builds tunnels, sand, boost pads and a teleporter pair', () => {
     const design: CourseDesign = {
-      ...createStarterDesign(),
+      ...lane(),
       items: [
-        ...createStarterDesign().items,
+        ...lane().items,
         at('tunnel', 4, 6, 1),
         at('sand', 5, 6),
         at('boost', 4, 8, 1),
@@ -168,7 +175,7 @@ describe('buildCourseFromDesign', () => {
   });
 
   test('a bridge on dry track', () => {
-    const design = createStarterDesign();
+    const design = lane();
     assertError(
       { ...design, items: [...design.items, at('bridge', 4, 7)] },
       /Bridges must sit on water/
@@ -176,7 +183,7 @@ describe('buildCourseFromDesign', () => {
   });
 
   test('a lone teleporter', () => {
-    const design = createStarterDesign();
+    const design = lane();
     assertError(
       { ...design, items: [...design.items, at('portal', 4, 7)] },
       /Teleporters come in pairs/
@@ -184,7 +191,7 @@ describe('buildCourseFromDesign', () => {
   });
 
   test('no tee', () => {
-    const design = createStarterDesign();
+    const design = lane();
     assertError(
       { ...design, items: design.items.filter((i) => i.kind !== 'tee') },
       /exactly one tee/
@@ -192,7 +199,7 @@ describe('buildCourseFromDesign', () => {
   });
 
   test('no cup', () => {
-    const design = createStarterDesign();
+    const design = lane();
     assertError(
       { ...design, items: design.items.filter((i) => i.kind !== 'cup') },
       /exactly one cup/
@@ -200,18 +207,12 @@ describe('buildCourseFromDesign', () => {
   });
 
   test('disconnected track', () => {
-    assertError(
-      withTile(createStarterDesign(), 0, 0, 'track'),
-      /connected in one piece/
-    );
+    assertError(withTile(lane(), 0, 0, 'track'), /connected in one piece/);
   });
 
   test('tiles touching only at a corner', () => {
-    // (6,2) meets the starter lane's (5,3) at a corner only.
-    assertError(
-      withTile(createStarterDesign(), 6, 2, 'track'),
-      /touch only at a corner/
-    );
+    // (6,2) meets the lane's (5,3) at a corner only.
+    assertError(withTile(lane(), 6, 2, 'track'), /touch only at a corner/);
   });
 
   test('track enclosing empty space', () => {
@@ -233,7 +234,7 @@ describe('buildCourseFromDesign', () => {
   });
 
   test('item off the track', () => {
-    const design = createStarterDesign();
+    const design = lane();
     assertError(
       {
         ...design,
@@ -247,7 +248,7 @@ describe('buildCourseFromDesign', () => {
   });
 
   test('each failure reports its own message', () => {
-    const design = createStarterDesign();
+    const design = lane();
     const noTee = errorsOf({
       ...design,
       items: design.items.filter((i) => i.kind !== 'tee'),

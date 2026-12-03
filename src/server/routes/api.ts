@@ -7,7 +7,7 @@ import type {
   StartRoundResponse,
   SubmitRoundResponse,
 } from '../../shared/api';
-import { utcDateKey } from '../../shared/daily';
+import { isOwnDaily, utcDateKey } from '../../shared/daily';
 import { getCourseForCurrentPost, getPostData } from '../services/courses';
 import {
   getLeaderboard,
@@ -16,12 +16,14 @@ import {
 } from '../services/leaderboard';
 import { getStreak, recordDailyCompletion } from '../services/streaks';
 import { editor } from './editor';
+import { review } from './review';
 import { consumeRound, startRound } from '../services/rounds';
 import { parseSubmitRequest, validateRound } from '../services/roundValidation';
 
 export const api = new Hono();
 
 api.route('/editor', editor);
+api.route('/review', review);
 
 const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 500> = {
   invalid: 400,
@@ -124,18 +126,21 @@ api.post('/round/submit', async (c) => {
     }
 
     const username = (await reddit.getCurrentUsername()) ?? 'unknown';
-    const isPersonalBest = await recordScore(
-      postId,
-      userId,
-      username,
-      result.strokes,
-      result.timeMs,
-      request.shots
-    );
+    const post = getPostData();
+    const ranked = !isOwnDaily(post, username);
+    const isPersonalBest =
+      ranked &&
+      (await recordScore(
+        postId,
+        userId,
+        username,
+        result.strokes,
+        result.timeMs,
+        request.shots
+      ));
 
     // Streaks count only today's daily challenge, played today (UTC).
     const today = utcDateKey(new Date(receivedAt));
-    const post = getPostData();
     const countedForStreak = post.kind === 'daily' && post.date === today;
     const [leaderboard, streak] = await Promise.all([
       getLeaderboard(postId, userId),
@@ -148,6 +153,7 @@ api.post('/round/submit', async (c) => {
       strokes: result.strokes,
       timeMs: result.timeMs,
       isPersonalBest,
+      ranked,
       leaderboard,
       streak,
       countedForStreak,

@@ -20,7 +20,11 @@ type TestPlayProps = {
   course: CourseDefinition;
   onExit: () => void;
   /** Called when the creator sinks the ball, with the winning run. */
-  onVerified: (run: VerifiedRun) => void;
+  onVerified?: (run: VerifiedRun) => void;
+  /** Offered once the ball is sunk; leave out if they can't publish. */
+  onPublish?: (() => void) | undefined;
+  /** Set when a moderator tries someone else's course. */
+  review?: { author: string; creatorStrokes: number };
 };
 
 const chip =
@@ -30,7 +34,13 @@ const chip =
  * Plays the draft in the real engine. Local only: no rounds are started and
  * nothing is submitted to any leaderboard.
  */
-export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
+export const TestPlay = ({
+  course,
+  onExit,
+  onVerified,
+  onPublish,
+  review,
+}: TestPlayProps) => {
   const session = useMemo(() => new GameSession(course), [course]);
   const [zoom] = useState(() => new ZoomController());
   const snapshot = useGameSnapshot(session);
@@ -39,7 +49,7 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
     () =>
       session.onEvent((event) => {
         if (event.type === 'holed') {
-          onVerified({
+          onVerified?.({
             shots: event.shots,
             penalties: event.penalties,
             strokes: event.shots.length + event.penalties,
@@ -50,6 +60,7 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
   );
 
   const { result } = snapshot;
+  const canPublish = onPublish !== undefined && result?.holed === true;
   return (
     <div className="absolute inset-0 z-20 overflow-hidden bg-[#2fa6d9] select-none">
       <GameCanvas course={course} session={session} zoom={zoom} />
@@ -60,7 +71,7 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
         >
           <div className="min-w-0">
             <p className="truncate text-[10px] font-bold tracking-wide text-amber-600 uppercase sm:tracking-widest">
-              Test · Par {course.par}
+              {review ? 'Review' : 'Test'} · Par {course.par}
             </p>
             <p className="max-w-[9rem] truncate text-sm sm:max-w-[16rem] desktop:text-lg font-extrabold text-slate-800">
               {course.name}
@@ -91,7 +102,7 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
           onClick={onExit}
           className="pointer-events-auto shrink-0 rounded-full bg-slate-800 whitespace-nowrap px-4 py-2 text-sm font-bold text-white shadow-lg hover:bg-slate-700"
         >
-          ← Editor
+          ← {review ? 'Back' : 'Editor'}
         </button>
       </div>
 
@@ -114,14 +125,18 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
       <ZoomControls zoom={zoom} />
 
       {result ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-sky-950/30 p-6 backdrop-blur-[2px]">
+        <div className="absolute inset-0 flex items-center justify-center bg-sky-950/30 p-4 backdrop-blur-[2px]">
           <div
             role="dialog"
             aria-labelledby="test-result"
-            className="animate-notice-in w-full max-w-xs rounded-3xl roomy:max-w-sm bg-white p-6 text-center shadow-2xl"
+            className="animate-notice-in max-h-full w-full max-w-xs overflow-y-auto rounded-3xl roomy:max-w-sm bg-white p-6 text-center shadow-2xl"
           >
             <p className="text-xs font-bold tracking-widest text-emerald-600 uppercase">
-              {result.holed ? 'Course verified ✓' : 'Out of strokes'}
+              {!result.holed
+                ? 'Out of strokes'
+                : review
+                  ? 'Hole complete'
+                  : 'Course verified ✓'}
             </p>
             <h2
               id="test-result"
@@ -132,18 +147,34 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
                 : 'Not sunk yet'}
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              {result.holed
-                ? `You sank it in ${result.strokes}. Players will know it can be done.`
-                : 'A course has to be beaten by its creator before it can be published.'}
+              {review
+                ? `${result.holed ? `You sank it in ${result.strokes}. ` : ''}u/${review.author} did it in ${review.creatorStrokes}.`
+                : result.holed
+                  ? `You sank it in ${result.strokes}. Players will know it can be done.`
+                  : 'A course has to be beaten by its creator before it can be published.'}
             </p>
             <div className="mt-5 flex flex-col gap-2">
+              {canPublish ? (
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={onPublish}
+                  className="mb-1 w-full rounded-full bg-emerald-600 py-3 font-extrabold text-white shadow-[0_4px_0_#047857] hover:bg-emerald-500"
+                >
+                  Publish
+                </button>
+              ) : null}
               <button
                 type="button"
-                autoFocus
+                autoFocus={!canPublish}
                 onClick={onExit}
-                className="w-full rounded-full bg-orange-500 py-3 font-extrabold text-white shadow-[0_4px_0_#c2410c] hover:bg-orange-400"
+                className={
+                  canPublish
+                    ? 'w-full rounded-full bg-slate-100 py-2.5 font-bold text-slate-700 hover:bg-slate-200'
+                    : 'w-full rounded-full bg-orange-500 py-3 font-extrabold text-white shadow-[0_4px_0_#c2410c] hover:bg-orange-400'
+                }
               >
-                Back to editor
+                {review ? 'Back to review' : 'Back to editor'}
               </button>
               <button
                 type="button"

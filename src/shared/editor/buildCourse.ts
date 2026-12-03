@@ -32,6 +32,18 @@ type Cell = { col: number; row: number };
 type InSet = (col: number, row: number) => boolean;
 
 const NAME_PATTERN = /^[\p{L}\p{N} '’&!?.,:-]+$/u;
+
+/** Why a course can't have this name, or null if it can. */
+export const courseNameError = (value: string): string | null => {
+  const name = value.trim();
+  if (name.length === 0) return 'Give your course a name.';
+  if (name.length > NAME_MAX_LENGTH) return 'That name is too long.';
+  if (!NAME_PATTERN.test(name)) {
+    return 'Names can use letters, numbers, spaces and basic punctuation.';
+  }
+  return null;
+};
+
 /** Ponds sit this far inside their tiles so they never touch the walls. */
 const WATER_INSET = 0.1;
 const SLIDER_LENGTH = 0.9;
@@ -179,13 +191,8 @@ export const buildCourseFromDesign = (
   const water: InSet = (c, r) => kindAt(c, r) === 'water';
 
   const name = design.name.trim();
-  if (name.length === 0) errors.push('Give your course a name.');
-  else if (name.length > NAME_MAX_LENGTH) errors.push('That name is too long.');
-  else if (!NAME_PATTERN.test(name)) {
-    errors.push(
-      'Names can use letters, numbers, spaces and basic punctuation.'
-    );
-  }
+  const nameError = courseNameError(name);
+  if (nameError) errors.push(nameError);
   if (design.par < MIN_PAR || design.par > MAX_PAR) {
     errors.push(`Par must be between ${MIN_PAR} and ${MAX_PAR}.`);
   }

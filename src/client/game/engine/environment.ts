@@ -10,18 +10,26 @@ import type { Updatable } from './types';
 
 const OCEAN_COLOR = '#2fa6d9';
 const OCEAN_LEVEL = -6;
+/** Reaches past a tall phone's view of the largest course. */
+const OCEAN_SIZE = 150;
+const OCEAN_CELLS = 50;
 
 /**
  * Low-poly ocean far below the floating islands. Because the camera looks
  * down, the ocean fills the whole background. Gentle CPU waves on a coarse
- * grid (~1k vertices) are cheap even on mobile.
+ * grid (~2.6k vertices) are cheap even on mobile.
  */
 export const createEnvironment = (
   scene: Scene
 ): { ocean: Mesh; updatable: Updatable } => {
   scene.background = new Color(OCEAN_COLOR);
 
-  const geometry = new PlaneGeometry(90, 90, 30, 30);
+  const geometry = new PlaneGeometry(
+    OCEAN_SIZE,
+    OCEAN_SIZE,
+    OCEAN_CELLS,
+    OCEAN_CELLS
+  );
   geometry.rotateX(-Math.PI / 2);
   const position = geometry.getAttribute('position');
   if (!(position instanceof BufferAttribute)) {

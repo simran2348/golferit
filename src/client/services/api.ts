@@ -2,6 +2,11 @@ import type {
   DraftResponse,
   ErrorCode,
   PublishRequest,
+  ReviewDecisionRequest,
+  ReviewDecisionResponse,
+  ReviewListResponse,
+  ReviewStatusResponse,
+  SubmitDailyResponse,
   PublishResponse,
   SaveDraftResponse,
   LeaderboardResponse,
@@ -101,7 +106,10 @@ export const submitRound = (body: SubmitRoundRequest) =>
   request('/api/round/submit', isRoundSubmitted, postJson(body));
 
 const isDraft = (v: unknown): v is DraftResponse =>
-  hasType(v, 'draft') && 'design' in v;
+  hasType(v, 'draft') &&
+  'design' in v &&
+  'dailyPending' in v &&
+  typeof v.dailyPending === 'boolean';
 const isDraftSaved = (v: unknown): v is SaveDraftResponse =>
   hasType(v, 'draftSaved');
 
@@ -120,3 +128,29 @@ const isPublished = (v: unknown): v is PublishResponse =>
 /** Post a verified design to the subreddit as a community course. */
 export const publishCourse = (body: PublishRequest) =>
   request('/api/editor/publish', isPublished, postJson(body));
+
+const isDailySubmitted = (v: unknown): v is SubmitDailyResponse =>
+  hasType(v, 'dailySubmitted');
+
+/** Send a verified design to the moderators as a daily challenge. */
+export const submitDailyCourse = (body: PublishRequest) =>
+  request('/api/editor/submit-daily', isDailySubmitted, postJson(body));
+
+const isReviewStatus = (v: unknown): v is ReviewStatusResponse =>
+  hasType(v, 'reviewStatus') && 'moderator' in v && 'pending' in v;
+const isReviewList = (v: unknown): v is ReviewListResponse =>
+  hasType(v, 'reviewList') &&
+  'pending' in v &&
+  Array.isArray(v.pending) &&
+  'queue' in v &&
+  Array.isArray(v.queue);
+const isReviewDecided = (v: unknown): v is ReviewDecisionResponse =>
+  hasType(v, 'reviewDecided') && 'notified' in v;
+
+export const fetchReviewStatus = () =>
+  request('/api/review/status', isReviewStatus);
+
+export const fetchReviewList = () => request('/api/review/list', isReviewList);
+
+export const decideReview = (body: ReviewDecisionRequest) =>
+  request('/api/review/decision', isReviewDecided, postJson(body));

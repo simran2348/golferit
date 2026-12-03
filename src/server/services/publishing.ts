@@ -1,7 +1,7 @@
 import { reddit, redis } from '@devvit/web/server';
 import type { CommunityPostData } from '../../shared/daily';
 import type { CourseDesign } from '../../shared/editor/design';
-import { MAX_POST_DATA_BYTES } from './publishValidation';
+import { fitsInPost } from './publishValidation';
 
 /** One published course per user per window, to keep the feed from flooding. */
 const COOLDOWN_MS = 5 * 60 * 1000;
@@ -29,12 +29,7 @@ export const publishCommunityCourse = async (
     author,
     creatorStrokes,
   };
-  if (
-    new TextEncoder().encode(JSON.stringify(postData)).length >
-    MAX_POST_DATA_BYTES
-  ) {
-    throw new Error('Course too large for a post');
-  }
+  if (!fitsInPost(postData)) throw new Error('Course too large for a post');
   const post = await reddit.submitCustomPost({
     title: `${design.name.trim()} by u/${author} · Par ${design.par}`,
     postData,

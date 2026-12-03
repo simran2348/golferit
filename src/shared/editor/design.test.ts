@@ -41,7 +41,7 @@ describe('tileIndex / inGrid', () => {
 describe('tileAt / withTile', () => {
   test('reads painted tiles; anything off the grid is empty', () => {
     const design = createStarterDesign();
-    assert.equal(tileAt(design, 4, 5), 'track');
+    assert.equal(tileAt(design, 6, 5), 'track');
     assert.equal(tileAt(design, 0, 0), 'empty');
     assert.equal(tileAt(design, -1, 5), 'empty');
     assert.equal(tileAt(design, 4, GRID_ROWS), 'empty');
@@ -60,7 +60,7 @@ describe('tileAt / withTile', () => {
 
   test('returns the same object when nothing changes', () => {
     const design = createStarterDesign();
-    assert.equal(withTile(design, 4, 5, 'track'), design);
+    assert.equal(withTile(design, 6, 5, 'track'), design);
     assert.equal(withTile(design, -1, 0, 'track'), design);
   });
 });
@@ -107,6 +107,27 @@ describe('parseDesign', () => {
       rotation: 1,
     }));
     assert.deepEqual(parseDesign({ ...valid, items })?.items, items);
+  });
+
+  test('moves a design from the old 10×14 grid onto the current one', () => {
+    const rows = Array.from({ length: 14 }, (_, row) =>
+      row >= 3 && row <= 11 ? '....tt...w' : '..........'
+    );
+    const items: EditorItem[] = [{ ...item, col: 4, row: 11 }];
+    const parsed = parseDesign({ ...valid, tiles: rows.join(''), items });
+    assert.ok(parsed);
+    assert.equal(parsed.tiles.length, GRID_COLS * GRID_ROWS);
+    for (let row = 0; row < GRID_ROWS; row++) {
+      for (let col = 0; col < GRID_COLS; col++) {
+        const char = rows[row]?.[col];
+        assert.equal(
+          tileAt(parsed, col, row),
+          char === 't' ? 'track' : char === 'w' ? 'water' : 'empty'
+        );
+      }
+    }
+    assert.deepEqual(parsed.items, items);
+    assert.deepEqual(parseDesign(parsed), parsed);
   });
 
   test('rejects things that are not designs', () => {

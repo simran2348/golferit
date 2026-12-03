@@ -6,14 +6,18 @@ import type {
   ErrorResponse,
   PublishResponse,
   SaveDraftResponse,
+  SubmitDailyResponse,
 } from '../../shared/api';
+import { dailyPostData, type CommunityCourse } from '../../shared/daily';
 import { parseDesign } from '../../shared/editor/design';
 import { loadDraft, saveDraft } from '../services/drafts';
-import { validatePublish } from '../services/publishValidation';
+import { fitsInPost, validatePublish } from '../services/publishValidation';
 import {
   publishCooldownLeft,
   publishCommunityCourse,
 } from '../services/publishing';
+import { notifyModerators } from '../services/reviewMessages';
+import { hasPending, submitForDaily } from '../services/submissions';
 
 export const editor = new Hono();
 
@@ -33,10 +37,11 @@ editor.get('/draft', async (c) => {
   const { userId } = context;
   if (!userId) return fail(c, 'unauthenticated', 'Log in to save drafts');
   try {
-    return c.json<DraftResponse>({
-      type: 'draft',
-      design: await loadDraft(userId),
-    });
+    const [design, dailyPending] = await Promise.all([
+      loadDraft(userId),
+      hasPending(userId),
+    ]);
+    return c.json<DraftResponse>({ type: 'draft', design, dailyPending });
   } catch (error) {
     console.error('Draft load failed:', error);
     return fail(c, 'server', 'Could not load your draft');
@@ -111,5 +116,48 @@ editor.post('/publish', async (c) => {
   } catch (error) {
     console.error(`Publish failed for ${userId}:`, error);
     return fail(c, 'server', 'Could not publish your course');
+  }
+});
+
+/**
+ * Offer a course as a daily challenge. Same checks as publishing, but nothing
+ * is posted: it waits for a moderator.
+ */
+editor.post('/submit-daily', async (c) => {
+  const { userId } = context;
+  if (!userId) return fail(c, 'unauthenticated', 'Log in to submit');
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return fail(c, 'invalid', 'Body must be JSON');
+  }
+  const valid = validatePublish(body);
+  if (typeof valid === 'string') return fail(c, 'invalid', valid);
+  try {
+    const author = await reddit.getCurrentUsername();
+    if (!author) return fail(c, 'unauthenticated', 'Log in to submit');
+    const course: CommunityCourse = {
+      design: valid.design,
+      author,
+      creatorStrokes: valid.strokes,
+    };
+    // Check now, with a generous number, so it can't fail on its day.
+    const asDaily = dailyPostData('2000-01-01', 999_999, {
+      kind: 'community',
+      course,
+    });
+    if (!fitsInPost(asDaily)) {
+      return fail(c, 'invalid', 'This course is too big. Remove some items.');
+    }
+    if (!(await submitForDaily(userId, course))) {
+      return fail(c, 'invalid', 'You already have a course waiting for review');
+    }
+    await notifyModerators(course);
+    console.log(`Daily submission from ${author}`);
+    return c.json<SubmitDailyResponse>({ type: 'dailySubmitted' });
+  } catch (error) {
+    console.error(`Daily submission failed for ${userId}:`, error);
+    return fail(c, 'server', 'Could not submit your course');
   }
 });

@@ -6,7 +6,7 @@ import { OrthographicCamera, Vector2, Vector3 } from 'three';
  * course, which reads clearly on small screens and suits a low-poly style.
  */
 const VIEW_DIRECTION = new Vector3(-1, 1.25, 1).normalize();
-const CAMERA_DISTANCE = 40;
+const CAMERA_DISTANCE = 60;
 const FIT_PADDING = 1.08;
 /** Exponential smoothing rates (per second) for zoom and follow. */
 const ZOOM_SMOOTHING = 10;
@@ -21,7 +21,7 @@ const toFocus = new Vector3();
  * leaves the zoom-1 framing; at zoom 1 that clamp is zero, so no special case.
  */
 export class CameraRig {
-  readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+  readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private readonly right = new Vector3();
   private readonly up = new Vector3();
   /** World point the camera looks at when fully zoomed out. */

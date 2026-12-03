@@ -1,4 +1,4 @@
-import type { GolferitPostData } from './daily';
+import type { CommunityCourse, GolferitPostData } from './daily';
 import type { CourseDesign } from './editor/design';
 
 export type StreakInfo = {
@@ -22,7 +22,7 @@ export type InitResponse = {
 
 export type ErrorCode =
   | 'unauthenticated'
-  /** Logged in, but Reddit refused an action taken as the user. */
+  /** Logged in, but not allowed (moderators only). */
   | 'forbidden'
   | 'invalid'
   | 'not_found'
@@ -81,6 +81,8 @@ export type SubmitRoundResponse = {
   strokes: number;
   timeMs: number;
   isPersonalBest: boolean;
+  /** False for creators on their own daily: streak only, no leaderboard. */
+  ranked: boolean;
   leaderboard: LeaderboardResponse;
   streak: StreakInfo | null;
   /** True when this round counted toward the daily streak. */
@@ -105,9 +107,56 @@ export type DraftResponse = {
   type: 'draft';
   /** Null when the user hasn't saved a draft yet. */
   design: CourseDesign | null;
+  /** The user already has a course waiting for daily review. */
+  dailyPending: boolean;
 };
 
 export type SaveDraftResponse = {
   type: 'draftSaved';
   savedAt: number;
+};
+
+/** Same body as PublishRequest, sent to the moderators instead of posted. */
+export type SubmitDailyResponse = {
+  type: 'dailySubmitted';
+};
+
+/** Longest reason a moderator can give when rejecting a course. */
+export const REJECT_REASON_MAX_LENGTH = 300;
+
+/** A player's course offered as a daily challenge. */
+export type CourseSubmission = CommunityCourse & {
+  id: string;
+  submittedAt: number;
+};
+
+/** Drives the splash button; everyone but moderators gets `false, 0`. */
+export type ReviewStatusResponse = {
+  type: 'reviewStatus';
+  moderator: boolean;
+  pending: number;
+};
+
+export type ReviewListResponse = {
+  type: 'reviewList';
+  /** Waiting for a decision, oldest first. */
+  pending: CourseSubmission[];
+  /** Approved, in the order they will be posted. */
+  queue: CourseSubmission[];
+};
+
+/** `remove` takes an approved course back out of the queue. */
+export type ReviewAction = 'approve' | 'reject' | 'remove';
+
+export type ReviewDecisionRequest = {
+  id: string;
+  action: ReviewAction;
+  /** Sent to the creator with a rejection. */
+  reason?: string;
+};
+
+export type ReviewDecisionResponse = {
+  type: 'reviewDecided';
+  /** Whether the creator could be messaged (never for `remove`). */
+  notified: boolean;
 };

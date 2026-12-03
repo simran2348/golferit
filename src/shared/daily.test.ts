@@ -8,6 +8,8 @@ import {
   courseForNumber,
   dailyPostData,
   extendsStreak,
+  isCommunityTurn,
+  isOwnDaily,
   isStreakAlive,
   legacyChallengeNumber,
   parsePostData,
@@ -75,9 +77,12 @@ describe('courseForNumber', () => {
 });
 
 describe('dailyPostData', () => {
-  test('uses the given number, not the date', () => {
-    const data = dailyPostData('2026-12-25', 4);
-    assert.equal(data.number, 4);
+  test('number and rotation place are separate, and not the date', () => {
+    const data = dailyPostData('2026-12-25', 7, {
+      kind: 'builtIn',
+      builtInNumber: 4,
+    });
+    assert.equal(data.number, 7);
     assert.equal(data.date, '2026-12-25');
     assert.equal(data.courseId, courseForNumber(4).id);
   });
@@ -197,6 +202,50 @@ describe('postLabel', () => {
       postLabel({ kind: 'practice', courseId: DEFAULT_COURSE.id }),
       'Practice'
     );
+  });
+});
+
+describe('community dailies', () => {
+  const course = {
+    design: createStarterDesign(),
+    author: 'green_putter',
+    creatorStrokes: 2,
+  };
+  const daily = dailyPostData('2026-12-05', 12, { kind: 'community', course });
+
+  test('round-trip through JSON and play the player course', () => {
+    const parsed = parsePostData(JSON.parse(JSON.stringify(daily)));
+    assert.deepEqual(parsed, daily);
+    assert.equal(courseForPost(parsed).name, course.design.name);
+    assert.equal(postLabel(parsed), 'Daily #12 · Dec 5');
+  });
+
+  test('a broken player course falls back to the default course', () => {
+    assert.deepEqual(
+      parsePostData({ ...daily, community: { ...course, author: '' } }),
+      { kind: 'practice', courseId: DEFAULT_COURSE.id }
+    );
+  });
+
+  test('only the creator of a daily is off its leaderboard', () => {
+    assert.equal(isOwnDaily(daily, 'green_putter'), true);
+    assert.equal(isOwnDaily(daily, 'someone_else'), false);
+    // Community posts rank their creator as before.
+    assert.equal(
+      isOwnDaily({ kind: 'community', ...course }, 'green_putter'),
+      false
+    );
+    const builtIn = dailyPostData('2026-12-05', 12, {
+      kind: 'builtIn',
+      builtInNumber: 12,
+    });
+    assert.equal(isOwnDaily(builtIn, 'green_putter'), false);
+  });
+
+  test('take turns with built-in holes while any are queued', () => {
+    assert.equal(isCommunityTurn(false, 1), true);
+    assert.equal(isCommunityTurn(true, 3), false);
+    assert.equal(isCommunityTurn(false, 0), false);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import {
+  PLACEHOLDER_NAME,
   createStarterDesign,
   parseDesign,
   withoutRetiredItems,
@@ -17,7 +18,14 @@ import { applyTool, type Tool } from './tools';
 
 const HISTORY_LIMIT = 50;
 const AUTOSAVE_DELAY_MS = 1000;
-const STARTER_JSON = JSON.stringify(createStarterDesign());
+
+/** Unnamed: the creator names the course when publishing. */
+const newDesign = (): CourseDesign => ({ ...createStarterDesign(), name: '' });
+const STARTER_JSON = JSON.stringify(newDesign());
+
+/** Older drafts were saved with the placeholder as their name. */
+const withoutPlaceholderName = (design: CourseDesign): CourseDesign =>
+  design.name === PLACEHOLDER_NAME ? { ...design, name: '' } : design;
 
 export type SaveStatus =
   'loading' | 'idle' | 'saving' | 'saved' | 'unauthenticated' | 'error';
@@ -27,7 +35,6 @@ type State = { design: CourseDesign; past: CourseDesign[]; revision: number };
 type Action =
   | { type: 'load'; design: CourseDesign }
   | { type: 'strokeStart' }
-  | { type: 'cancelStroke' }
   | {
       type: 'paint';
       tool: Tool;
@@ -50,15 +57,6 @@ const reducer = (state: State, action: Action): State => {
         ...state,
         past: [...state.past, state.design].slice(-HISTORY_LIMIT),
       };
-    case 'cancelStroke': {
-      // A one-finger stroke turned into a pinch: drop what it painted.
-      const past = [...state.past];
-      const before = past.pop();
-      if (!before) return state;
-      return before === state.design
-        ? { ...state, past }
-        : { design: before, past, revision: state.revision + 1 };
-    }
     case 'paint': {
       const next = applyTool(
         state.design,
@@ -86,7 +84,7 @@ const reducer = (state: State, action: Action): State => {
     case 'reset':
       // Back to the starter course; undoable like any other edit.
       return {
-        design: createStarterDesign(),
+        design: newDesign(),
         past: [...state.past, state.design].slice(-HISTORY_LIMIT),
         revision: state.revision + 1,
       };
@@ -97,7 +95,12 @@ const reducer = (state: State, action: Action): State => {
       while (previous === state.design && past.length > 0)
         previous = past.pop();
       if (!previous || previous === state.design) return { ...state, past };
-      return { design: previous, past, revision: state.revision + 1 };
+      // Undo is for the layout: keep a name typed since that snapshot.
+      return {
+        design: { ...previous, name: state.design.name || previous.name },
+        past,
+        revision: state.revision + 1,
+      };
     }
   }
 };
@@ -112,7 +115,7 @@ const reducer = (state: State, action: Action): State => {
  */
 export const useEditorDraft = () => {
   const [state, dispatch] = useReducer(reducer, {
-    design: createStarterDesign(),
+    design: newDesign(),
     past: [],
     revision: 0,
   });
@@ -120,16 +123,21 @@ export const useEditorDraft = () => {
   const [savedDraft, setSavedDraft] = useState<CourseDesign | null>(null);
   /** The server said nobody is logged in: nothing can be saved or published. */
   const [loggedOut, setLoggedOut] = useState(false);
+  /** A course of theirs is already waiting for daily review. */
+  const [dailyPending, setDailyPending] = useState(false);
   const canSave = useRef(true);
 
   useEffect(() => {
     let cancelled = false;
     fetchDraft()
-      .then(({ design }) => {
+      .then(({ design, dailyPending: pending }) => {
         if (cancelled) return;
+        setDailyPending(pending);
         // Don't open it: keep it on offer so the user can choose.
         const parsed = design ? parseDesign(design) : null;
-        setSavedDraft(parsed && withoutRetiredItems(parsed));
+        setSavedDraft(
+          parsed && withoutPlaceholderName(withoutRetiredItems(parsed))
+        );
         setSaveStatus('idle');
       })
       .catch((error: unknown) => {
@@ -187,8 +195,9 @@ export const useEditorDraft = () => {
     canUndo: state.past.some((d) => d !== design),
     saveStatus,
     loggedOut,
+    dailyPending,
+    markDailyPending: useCallback(() => setDailyPending(true), []),
     strokeStart: useCallback(() => dispatch({ type: 'strokeStart' }), []),
-    cancelStroke: useCallback(() => dispatch({ type: 'cancelStroke' }), []),
     paint: useCallback(
       (tool: Tool, col: number, row: number, strokeStart: boolean) =>
         dispatch({ type: 'paint', tool, col, row, strokeStart }),

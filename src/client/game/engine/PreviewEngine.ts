@@ -24,7 +24,7 @@ const MAX_FRAME_DELTA = 0.1;
 const SHADOW_MAP_SIZE = 1024;
 /** Same starting angle as the game camera: from behind the tee, elevated. */
 const START_DIRECTION = new Vector3(-1, 1.25, 1).normalize();
-const CAMERA_DISTANCE = 40;
+const CAMERA_DISTANCE = 60;
 /**
  * The bounding sphere is conservative (it covers the hanging rocks and the
  * tallest props), so fill a bit tighter than it.
@@ -51,7 +51,7 @@ type Built = {
 export class PreviewEngine {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+  private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private readonly controls: OrbitControls;
   private readonly oceanUpdatable: Updatable;
   private readonly resizeObserver: ResizeObserver;

@@ -46,7 +46,11 @@ const SaveStatus = ({
       return (
         <div className="flex flex-col gap-1">
           <p className="text-sm font-semibold text-emerald-700">
-            {result.isPersonalBest ? '★ New personal best! ' : 'Score saved. '}
+            {!result.ranked
+              ? 'This is your own course, so your score isn’t ranked.'
+              : result.isPersonalBest
+                ? '★ New personal best! '
+                : 'Score saved. '}
             {me
               ? `Rank #${me.rank} of ${result.leaderboard.totalPlayers}`
               : null}

@@ -1,11 +1,16 @@
 import type { CourseDefinition } from '../../shared/types/course';
+import type { GolferitPostData } from '../../shared/daily';
 import type { CourseDesign } from '../../shared/editor/design';
 import { RETIRED_ITEMS, parseDesign } from '../../shared/editor/design';
 import { buildCourseFromDesign } from '../../shared/editor/buildCourse';
 import { parseShotLog, validateShotLog } from './roundValidation';
 
 /** Reddit's limit for post data; community posts carry the whole design. */
-export const MAX_POST_DATA_BYTES = 2000;
+const MAX_POST_DATA_BYTES = 2000;
+
+export const fitsInPost = (postData: GolferitPostData): boolean =>
+  new TextEncoder().encode(JSON.stringify(postData)).length <=
+  MAX_POST_DATA_BYTES;
 
 export type ValidPublish = {
   design: CourseDesign;

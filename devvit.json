@@ -12,6 +12,9 @@
       },
       "editor": {
         "entry": "editor.html"
+      },
+      "review": {
+        "entry": "review.html"
       }
     }
   },

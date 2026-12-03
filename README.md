@@ -2,7 +2,7 @@
 
 A 3D mini golf game that runs inside a Reddit post, built on [Devvit Web](https://developers.reddit.com/).
 
-Every day a new **Daily Challenge** post appears with one of the built-in holes. Players putt across a colorful low-poly course on a floating island, try to sink the ball in as few strokes and as little time as possible, compete on that post's leaderboard, and keep a daily streak going.
+Every day a new **Daily Challenge** post appears with a built-in hole or a player's course the moderators approved. Players putt across a colorful low-poly course on a floating island, try to sink the ball in as few strokes and as little time as possible, compete on that post's leaderboard, and keep a daily streak going.
 
 ## How to play
 
@@ -26,7 +26,7 @@ Every day a new **Daily Challenge** post appears with one of the built-in holes.
 
 - Ten built-in holes, easiest first: **Bumper Lane**, **Sandy Shore**, **Plank Crossing**, **Speedway**, **Corner Pocket**, **Tunnel Run**, **Spin Cycle**, **Warp Garden**, **Windmill Way**, **Grand Tour**. Each is drawn as an editor design, so a player could build every one of them.
 - Three.js low-poly look: floating islands, wooden walls, water, soft shadows, a fixed isometric camera with button zoom
-- Daily challenge post at 00:00 UTC once a moderator starts it, rotating through the holes, plus daily streaks
+- Daily challenge post at 00:00 UTC once a moderator starts it, rotating through the holes and approved player courses, plus daily streaks
 - Rapier physics with a fixed 120 Hz step (the same result on every device's frame rate)
 - Works with mouse and touch; fills the whole view from 360 px phones to desktop fullscreen, with larger controls and a two-column editor toolbox on wide screens
 - Server-timed and server-validated scores, personal bests, and a leaderboard per post (Devvit Redis)
@@ -35,15 +35,13 @@ Every day a new **Daily Challenge** post appears with one of the built-in holes.
 
 Tap **🛠 Build your own course** on any Golferit post to open the editor.
 
-- **Paint** track and water on a 10 × 14 grid. Walls are generated around the track automatically.
+- **Paint** track and water on a 15 × 15 grid. Walls are generated around the track automatically.
 - **Place** the tee, the cup and obstacles: bumpers, angled walls, tunnels, boost pads, teleporters, spinners, windmills and sliders, plus bridges (on water) and sand traps. Tap a placed obstacle again to turn it. Teleporters come as one pair.
-- **Full screen** (the corner button on the grid) hides the top and bottom panels, leaving the grid, the tools and the selected tool's hint. The **×** or Esc brings them back. Scroll or pinch to zoom the grid.
 - **3D** shows the course from any angle, with a **▶ Test** button to play it straight away.
 - **Undo** steps back one stroke at a time. Drafts **autosave to the server** (one per player), so they survive app updates and follow you across devices.
 - The status bar explains anything that would stop the course from working: no tee or cup, disconnected track, tiles touching only at a corner, track surrounding empty space, and so on.
 - **▶ Test** plays the draft in the real 3D engine. Nothing is submitted to any leaderboard. Sink the ball to **verify** the course; any edit clears the verification.
-
-- **Publish** appears once you've sunk the ball. It posts the course to the subreddit as a **community course**, credited to you, with its own leaderboard.
+- **Publish** appears once you've sunk the ball, both in the result popup and in the editor. Name the course there (the button stays disabled until you do), then choose: a **community course** (posted right away, credited to you, with its own leaderboard) or a **daily challenge** (reviewed by the moderators first).
 
 ### Publishing
 
@@ -51,10 +49,19 @@ Tap **🛠 Build your own course** on any Golferit post to open the editor.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Verify   | You sink the ball in **▶ Test**. The winning shot log is kept with the exact layout it was played on.                                                                                            |
 | Publish  | The server rebuilds the course from the design and checks your shot log against it. A broken course or a forged run is rejected.                                                                 |
-| Post     | The app account creates the post, titled `<name> by u/<you> · Par <n>`. The whole design is stored in the post's data (≤ 1.2 KB of the 2 KB limit), so the course is frozen and loads instantly. |
+| Post     | The app account creates the post, titled `<name> by u/<you> · Par <n>`. The whole design is stored in the post's data (≤ 1.4 KB of the 2 KB limit), so the course is frozen and loads instantly. |
 | Cooldown | One publish per player every 5 minutes.                                                                                                                                                          |
 
 Community courses don't count toward streaks. Moderators remove them like any other post.
+
+### Player courses as daily challenges
+
+1. **Submit:** choosing **Daily challenge** runs the same checks, then puts the course on the review list instead of posting it. The moderators get a modmail. Each player can have one course waiting at a time.
+2. **Review:** moderators with the "posts" permission see **Review courses** on every Golferit post. They can play each course, then approve or reject it (with an optional reason). The creator gets a Reddit message either way. The server checks moderator status on every decision.
+3. **Queue:** approved courses are posted first approved, first posted. Moderators can still remove one from the queue.
+4. **Its turn:** while the queue has courses, dailies alternate between a player's course and a built-in hole. When it's empty, every daily is built-in. Built-in dailies have their own count (`dailyBuiltInCount`), so alternating never skips a hole.
+
+On their own daily, creators aren't ranked, because they've already practised the course. Finishing it still counts for their streak.
 
 ## Tech stack
 
@@ -107,7 +114,7 @@ Source files import without extensions (`./geometry`). `tools/test-resolve.mjs` 
 | Module                               | What's covered                                                     |
 | ------------------------------------ | ------------------------------------------------------------------ |
 | `shared/scoring.ts`                  | Score packing round-trip, strokes beat time, time clamp, duration  |
-| `shared/daily.ts`                    | UTC date keys, challenge numbers, course rotation, post data       |
+| `shared/daily.ts`                    | UTC date keys, course rotation and turns, post data, own dailies   |
 | `shared/course/rules.ts`             | Cup capture, bridges, water, out of bounds, stroke limit, labels   |
 | `shared/course/geometry.ts`          | Point in polygon, area, bounds, offsets, wall segments             |
 | `shared/course/obstacles.ts`         | Moving-obstacle timing, ramp height, sand, boost pads, teleporters |
@@ -157,7 +164,7 @@ src/
 
 **Moving obstacles depend only on time.** The windmill's blade angle is `windmillBladeAngle(obstacle, t)` and a slider's position is `sliderOffset(obstacle, t)`. The visual mesh and its physics collider evaluate the same function, so they stay in sync.
 
-**Each post knows its hole.** When the app creates a post it attaches `postData` (`{ kind, courseId, date, number }`). Client and server both read it from Devvit's context, so the splash shows the challenge instantly and the server validates scores against the right course. Posts without `postData` (created before daily challenges) play Meadow Mill.
+**Each post knows its hole.** When the app creates a post it attaches `postData` (`{ kind, courseId, date, number }`, plus the whole design for a player's course). Client and server both read it from Devvit's context, so the splash shows the challenge instantly and the server validates scores against the right course. Posts without `postData` (created before daily challenges) play Meadow Mill.
 
 **The ramp is retired.** The editor no longer offers it, saved drafts lose theirs when resumed, and new courses can't include one (`RETIRED_ITEMS`). The engine still supports it so posts already published with ramps play exactly as before.
 
@@ -165,7 +172,7 @@ src/
 
 **Editor designs build real courses.** A design is a tile string plus a list of items. `buildCourseFromDesign` traces the track's edges into the wall outline, turns water regions into ponds set slightly in from the walls, sizes each slider to its corridor, and adds scenery. It's pure and shared, so the client previews with it and the server can re-run it before anything is published.
 
-**Dailies count up, not by date.** Each subreddit keeps a counter of posted dailies (`dailyCount`), and daily #n plays the nth hole of the rotation. Each daily also records the date of the one before it (`dailyPrev:<date>`), which is what streaks check, so paused days neither skip numbers nor break streaks. Subreddits from before the counter carry on from their old date-based number. The scheduler, the install trigger and the moderator menu all go through one function that creates at most one post per day.
+**Dailies count up, not by date.** Each subreddit keeps a counter of posted dailies (`dailyCount`), and the nth built-in daily plays the nth hole of the rotation. Each daily also records the date of the one before it (`dailyPrev:<date>`), which is what streaks check, so paused days neither skip numbers nor break streaks. Subreddits from before the counter carry on from their old date-based number. The scheduler and the moderator menu both go through one function that creates at most one post per day.
 
 **Fast first load.** Rapier's WebAssembly is about 1.65 MB gzipped, so it's loaded in its own chunk after the course is already on screen. The game shell is about 157 KB gzipped, and the feed splash never loads Three.js or Rapier.
 
@@ -185,14 +192,19 @@ Scores are stored in a Redis sorted set per post. The score packs strokes and ti
 
 > **Limitation:** these are plausibility checks, not a full replay. Each player's best shot log is stored so a deterministic server-side replay can be added later.
 
-| Endpoint                 | Purpose                                                                  |
-| ------------------------ | ------------------------------------------------------------------------ |
-| `GET /api/init`          | Current user, post's challenge info, your best on this post, your streak |
-| `GET /api/leaderboard`   | Top 10, your best and rank, player count                                 |
-| `POST /api/round/start`  | Begin an official, server-timed round                                    |
-| `POST /api/round/submit` | Validate and record a finished round                                     |
-| `GET /api/editor/draft`  | Your saved editor draft (logged in)                                      |
-| `PUT /api/editor/draft`  | Save your editor draft (structure-checked)                               |
+| Endpoint                        | Purpose                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `GET /api/init`                 | Current user, post's challenge info, your best on this post, your streak |
+| `GET /api/leaderboard`          | Top 10, your best and rank, player count                                 |
+| `POST /api/round/start`         | Begin an official, server-timed round                                    |
+| `POST /api/round/submit`        | Validate and record a finished round                                     |
+| `GET /api/editor/draft`         | Your saved editor draft (logged in)                                      |
+| `PUT /api/editor/draft`         | Save your editor draft (structure-checked)                               |
+| `POST /api/editor/publish`      | Post a verified course as a community course                             |
+| `POST /api/editor/submit-daily` | Send a verified course to the moderators                                 |
+| `GET /api/review/status`        | Is the viewer a moderator, and how many courses are waiting              |
+| `GET /api/review/list`          | Waiting and approved courses (moderators)                                |
+| `POST /api/review/decision`     | Approve, reject or remove a course (moderators)                          |
 
 ## Things to know
 
@@ -212,7 +224,7 @@ Scores are stored in a Redis sorted set per post. The score packs strokes and ti
 - [x] Bridges, tunnels, sliding obstacles
 - [x] Course editor (track, water, obstacles, test play, server drafts)
 - [x] Publish community courses as posts
-- [ ] Moderator featuring of community courses into dailies
+- [x] Player courses as daily challenges, reviewed by moderators
 - [ ] Creator rankings
 - [ ] Ramps and elevation
 - [ ] Server-side replay validation

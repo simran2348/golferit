@@ -31,6 +31,8 @@
  * Desktop web gives the app a wide, tall area; phones held sideways and short
  * feed cards are wide but not tall. Sizes that need both go behind these.
  */
+/* The smallest feed card: drop what isn't needed so the buttons fit. */
+@custom-variant short (@media (max-height: 400px));
 @custom-variant roomy (@media (min-width: 640px) and (min-height: 480px));
 @custom-variant desktop (@media (min-width: 1024px) and (min-height: 600px));
 
@@ -63,5 +65,28 @@
       opacity: 1;
       transform: scale(1);
     }
+  }
+}
+
+/*
+ * Slim, pale scrollbar for the editor's tool columns. Drawn by hand because
+ * the system's "thin" one is still wide and grows on hover. Setting
+ * scrollbar-width or -color would switch this off, so only browsers without
+ * the pseudo-elements (Firefox) get those.
+ */
+@utility thin-scrollbar {
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: var(--color-slate-300);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
   }
 }

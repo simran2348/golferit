@@ -2,6 +2,7 @@ import { buildCourseFromDesign } from '../editor/buildCourse';
 import {
   GRID_COLS,
   GRID_ROWS,
+  tilesFromRows,
   type CourseDesign,
   type EditorItem,
   type ItemKind,
@@ -42,14 +43,14 @@ export const fromMap = (
   map: readonly string[],
   placements: readonly Placement[]
 ): CourseDefinition => {
-  if (map.length !== GRID_ROWS || map.some((r) => r.length !== GRID_COLS)) {
-    throw new Error(`${id}: map must be ${GRID_COLS}×${GRID_ROWS}`);
+  if (map.length > GRID_ROWS || map.some((r) => r.length > GRID_COLS)) {
+    throw new Error(`${id}: map must fit ${GRID_COLS}×${GRID_ROWS}`);
   }
   const design: CourseDesign = {
     version: 1,
     name,
     par,
-    tiles: map.join(''),
+    tiles: tilesFromRows(map),
     items: placements.map(item),
   };
   BUILT_IN_DESIGNS.set(id, design);
