@@ -8,6 +8,8 @@ const ZOOM_STEP = 1.4;
 type CoursePreviewProps = {
   course: CourseDefinition;
   onBack: () => void;
+  /** Play this course right away. */
+  onTest: () => void;
 };
 
 const roundButton =
@@ -17,7 +19,11 @@ const roundButton =
  * Full-screen 3D look at the course being built: nothing else on screen.
  * Drag to spin it all the way round, pinch or scroll to zoom.
  */
-export const CoursePreview = ({ course, onBack }: CoursePreviewProps) => {
+export const CoursePreview = ({
+  course,
+  onBack,
+  onTest,
+}: CoursePreviewProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
   const [webglAvailable] = useState(() => WebGL.isWebGL2Available());
@@ -63,7 +69,14 @@ export const CoursePreview = ({ course, onBack }: CoursePreviewProps) => {
 
       {webglAvailable ? (
         <>
-          <p className="pointer-events-none absolute bottom-4 left-3 rounded-full bg-sky-950/40 px-3 py-1.5 text-xs font-semibold text-white">
+          <button
+            type="button"
+            onClick={onTest}
+            className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-7 py-3 font-extrabold text-white shadow-[0_4px_0_#c2410c] transition hover:bg-orange-400 active:translate-y-1 active:shadow-[0_1px_0_#c2410c]"
+          >
+            ▶ Test
+          </button>
+          <p className="pointer-events-none absolute bottom-20 left-3 rounded-full sm:bottom-4 bg-sky-950/40 px-3 py-1.5 text-xs font-semibold text-white">
             Drag to spin · pinch or scroll to zoom
           </p>
           <div className="absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2">

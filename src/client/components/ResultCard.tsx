@@ -86,7 +86,7 @@ export const ResultCard = ({
       <div
         role="dialog"
         aria-labelledby="result-title"
-        className="animate-notice-in flex max-h-full w-full max-w-sm flex-col gap-4 overflow-y-auto rounded-3xl bg-white p-5 text-center shadow-2xl shadow-sky-950/30 sm:p-6"
+        className="animate-notice-in flex max-h-full w-full max-w-sm roomy:max-w-md flex-col gap-4 overflow-y-auto rounded-3xl bg-white p-5 text-center shadow-2xl shadow-sky-950/30 sm:p-6"
       >
         <div>
           <p className="text-xs font-bold tracking-widest text-emerald-600 uppercase">

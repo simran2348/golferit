@@ -14,6 +14,7 @@ import {
   tileAt,
   tileIndex,
   withTile,
+  withoutRetiredItems,
   type EditorItem,
 } from './design.ts';
 
@@ -69,6 +70,18 @@ describe('createStarterDesign', () => {
     const design = createStarterDesign();
     assert.deepEqual(parseDesign(JSON.parse(JSON.stringify(design))), design);
     assert.equal(buildCourseFromDesign(design, 'starter').ok, true);
+  });
+});
+
+describe('withoutRetiredItems', () => {
+  test('drops ramps and keeps everything else', () => {
+    const design = createStarterDesign();
+    assert.equal(withoutRetiredItems(design), design);
+    const ramp: EditorItem = { kind: 'ramp', col: 4, row: 7, rotation: 0 };
+    assert.deepEqual(
+      withoutRetiredItems({ ...design, items: [...design.items, ramp] }),
+      design
+    );
   });
 });
 

@@ -35,7 +35,7 @@ const item = ([kind, col, row, rotation = 0]: Placement): EditorItem => ({
 /** The editor designs behind every built-in hole, by course id. */
 export const BUILT_IN_DESIGNS = new Map<string, CourseDesign>();
 
-const fromMap = (
+export const fromMap = (
   id: string,
   name: string,
   par: number,
@@ -188,10 +188,10 @@ export const SPEEDWAY = fromMap(
   ]
 );
 
-/** 5. Two pairs of ramps; too soft and the ball rolls back to you. */
-export const RAMP_RALLY = fromMap(
-  'ramp-rally',
-  'Ramp Rally',
+/** 5. Past a slider, bank off the corner, then a spinner before the cup. */
+export const CORNER_POCKET = fromMap(
+  'corner-pocket',
+  'Corner Pocket',
   3,
   [
     '..........',
@@ -212,10 +212,8 @@ export const RAMP_RALLY = fromMap(
   [
     ['tee', 4, 10],
     ['cup', 8, 1],
-    ['ramp', 4, 7, 1],
-    ['ramp', 5, 7, 1],
-    ['ramp', 6, 1],
-    ['ramp', 6, 2],
+    ['slider', 4, 7],
+    ['spinner', 6, 2],
     ['wall', 4, 1, 1],
     ['bumper', 8, 2],
   ]
@@ -350,9 +348,9 @@ export const WINDMILL_WAY = fromMap(
   ]
 );
 
-/** 10. The lot: teleport shortcut, ramps, spinner, boost and a bunker. */
+/** 10. The lot: teleport shortcut, slider, spinner, boost and a bunker. */
 export const GRAND_TOUR = fromMap(
-  'grand-tour',
+  'grand-tour-2',
   'Grand Tour',
   4,
   [
@@ -376,8 +374,7 @@ export const GRAND_TOUR = fromMap(
     ['cup', 8, 1],
     ['portal', 1, 12],
     ['portal', 6, 7],
-    ['ramp', 1, 9, 1],
-    ['ramp', 2, 9, 1],
+    ['slider', 1, 9],
     ['spinner', 3, 6],
     ['boost', 5, 4, 3],
     ['sand', 6, 2],

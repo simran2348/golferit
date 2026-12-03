@@ -74,6 +74,20 @@ export const ORIENTATIONS: Readonly<Record<ItemKind, number>> = {
   boost: 4,
   portal: 1,
 };
+/**
+ * No longer offered in the editor or accepted in new courses. Still parsed,
+ * built and playable, because published posts carry their own design.
+ */
+export const RETIRED_ITEMS: ReadonlySet<ItemKind> = new Set(['ramp']);
+
+/** Drop retired items (their track stays). Same object if there are none. */
+export const withoutRetiredItems = (design: CourseDesign): CourseDesign =>
+  design.items.some((i) => RETIRED_ITEMS.has(i.kind))
+    ? {
+        ...design,
+        items: design.items.filter((i) => !RETIRED_ITEMS.has(i.kind)),
+      }
+    : design;
 /** Teleporters come as one linked pair. */
 export const PORTAL_COUNT = 2;
 /** Bridges sit on water; every other item sits on track. */

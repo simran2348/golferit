@@ -1,9 +1,9 @@
 import type { CourseDefinition } from '../types/course';
 import {
   BUMPER_LANE,
+  CORNER_POCKET,
   GRAND_TOUR,
   PLANK_CROSSING,
-  RAMP_RALLY,
   SANDY_SHORE,
   SPEEDWAY,
   SPIN_CYCLE,
@@ -13,6 +13,7 @@ import {
 } from './designs';
 import { BRIDGE_BAY } from './retired/bridgeBay';
 import { MEADOW_MILL } from './retired/meadowMill';
+import { GRAND_TOUR as RAMP_GRAND_TOUR, RAMP_RALLY } from './retired/rampHoles';
 import { SLIDER_ALLEY } from './retired/sliderAlley';
 import { TUNNEL_TWIST } from './retired/tunnelTwist';
 
@@ -22,7 +23,7 @@ export const COURSE_CATALOG: readonly CourseDefinition[] = [
   SANDY_SHORE,
   PLANK_CROSSING,
   SPEEDWAY,
-  RAMP_RALLY,
+  CORNER_POCKET,
   TUNNEL_RUN,
   SPIN_CYCLE,
   WARP_GARDEN,
@@ -39,6 +40,8 @@ export const RETIRED_COURSES: readonly CourseDefinition[] = [
   BRIDGE_BAY,
   SLIDER_ALLEY,
   TUNNEL_TWIST,
+  RAMP_RALLY,
+  RAMP_GRAND_TOUR,
 ];
 
 /** Played by posts created before daily challenges existed. */

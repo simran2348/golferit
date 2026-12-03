@@ -73,12 +73,6 @@ export const OBSTACLE_TOOLS: readonly ToolInfo[] = [
     drag: false,
   },
   {
-    id: 'ramp',
-    label: 'Ramp',
-    hint: 'A hump to putt over. Too soft and it rolls back. Tap to turn.',
-    drag: false,
-  },
-  {
     id: 'tunnel',
     label: 'Tunnel',
     hint: 'A covered passage. Only the middle is open. Tap to turn.',

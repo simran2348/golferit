@@ -19,12 +19,14 @@ type ShotControlsOptions = {
 
 /** Fraction of the shorter screen side that counts as a full-power drag. */
 const FULL_POWER_DRAG = 0.4;
+/** Upper limit in pixels, so big desktop windows don't need a huge pull. */
+const MAX_FULL_POWER_DRAG = 240;
 
 /**
  * Slingshot-style input: press anywhere, pull back, release. Direction comes
  * from the drag projected onto the ground plane (so it matches the 3D view);
- * power comes from drag length in screen pixels (so it feels the same on every
- * device). Works with mouse, touch and pen via Pointer Events.
+ * power comes from drag length in screen pixels, scaled to the screen up to a
+ * limit. Works with mouse, touch and pen via Pointer Events.
  */
 export class ShotControls {
   private readonly raycaster = new Raycaster();
@@ -89,7 +91,10 @@ export class ShotControls {
   private updateAim(event: PointerEvent): void {
     if (!this.projectToGround(event, this.currentWorld)) return;
     const rect = this.options.element.getBoundingClientRect();
-    const fullDrag = Math.min(rect.width, rect.height) * FULL_POWER_DRAG;
+    const fullDrag = Math.min(
+      Math.min(rect.width, rect.height) * FULL_POWER_DRAG,
+      MAX_FULL_POWER_DRAG
+    );
     const dragPixels = Math.hypot(
       event.clientX - this.startScreen.x,
       event.clientY - this.startScreen.y

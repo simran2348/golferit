@@ -24,6 +24,18 @@ describe('course catalog', () => {
     assert.equal(COURSE_CATALOG.length, 10);
   });
 
+  test('no hole in rotation uses the retired ramp', () => {
+    for (const course of COURSE_CATALOG) {
+      assert.equal(
+        course.obstacles.some((o) => o.kind === 'ramp'),
+        false,
+        course.id
+      );
+    }
+    assert.ok(getCourseById('ramp-rally'));
+    assert.ok(getCourseById('grand-tour'));
+  });
+
   test('retired holes stay playable by id but are out of rotation', () => {
     for (const course of RETIRED_COURSES) {
       assert.equal(getCourseById(course.id), course);

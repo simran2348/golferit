@@ -3,6 +3,7 @@ import type { CourseDefinition } from '../../shared/types/course';
 import type { ShotRecord } from '../../shared/api';
 import { scoreLabel } from '../../shared/course/rules';
 import { GameCanvas } from '../components/GameCanvas';
+import { PhysicsLoading } from '../components/PhysicsLoading';
 import { RoundTimer } from '../components/RoundTimer';
 import { ZoomControls } from '../components/ZoomControls';
 import { ZoomController } from '../game/engine/ZoomController';
@@ -54,12 +55,14 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
       <GameCanvas course={course} session={session} zoom={zoom} />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className={`${chip} flex items-stretch gap-3 px-3 py-1.5`}>
-          <div>
-            <p className="text-[10px] font-bold tracking-widest text-amber-600 uppercase">
-              Test play · Par {course.par}
+        <div
+          className={`${chip} flex min-w-0 items-stretch gap-2 px-2.5 py-1.5 sm:gap-3 sm:px-3 desktop:gap-4 desktop:px-5 desktop:py-2.5`}
+        >
+          <div className="min-w-0">
+            <p className="truncate text-[10px] font-bold tracking-wide text-amber-600 uppercase sm:tracking-widest">
+              Test · Par {course.par}
             </p>
-            <p className="max-w-[9rem] truncate text-sm font-extrabold text-slate-800">
+            <p className="max-w-[9rem] truncate text-sm sm:max-w-[16rem] desktop:text-lg font-extrabold text-slate-800">
               {course.name}
             </p>
           </div>
@@ -68,7 +71,7 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
             <p className="text-[10px] font-bold tracking-widest text-slate-500 uppercase">
               Strokes
             </p>
-            <p className="text-lg leading-tight font-black text-slate-800 tabular-nums">
+            <p className="text-lg leading-tight font-black text-slate-800 tabular-nums desktop:text-2xl">
               {snapshot.strokes}
             </p>
           </div>
@@ -79,18 +82,26 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
             <RoundTimer
               startedAt={snapshot.startedAt}
               finalMs={result?.elapsedMs ?? null}
-              className="text-lg leading-tight font-black text-slate-800 tabular-nums"
+              className="text-lg leading-tight font-black text-slate-800 tabular-nums desktop:text-2xl"
             />
           </div>
         </div>
         <button
           type="button"
           onClick={onExit}
-          className="pointer-events-auto rounded-full bg-slate-800 px-4 py-2 text-sm font-bold text-white shadow-lg hover:bg-slate-700"
+          className="pointer-events-auto shrink-0 rounded-full bg-slate-800 whitespace-nowrap px-4 py-2 text-sm font-bold text-white shadow-lg hover:bg-slate-700"
         >
           ← Editor
         </button>
       </div>
+
+      {snapshot.phase === 'loading' ? (
+        <div
+          className={`${chip} absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 text-sm font-semibold whitespace-nowrap text-slate-700`}
+        >
+          <PhysicsLoading />
+        </div>
+      ) : null}
 
       {snapshot.phase === 'error' ? (
         <p
@@ -107,7 +118,7 @@ export const TestPlay = ({ course, onExit, onVerified }: TestPlayProps) => {
           <div
             role="dialog"
             aria-labelledby="test-result"
-            className="animate-notice-in w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl"
+            className="animate-notice-in w-full max-w-xs rounded-3xl roomy:max-w-sm bg-white p-6 text-center shadow-2xl"
           >
             <p className="text-xs font-bold tracking-widest text-emerald-600 uppercase">
               {result.holed ? 'Course verified ✓' : 'Out of strokes'}

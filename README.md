@@ -24,11 +24,11 @@ Every day a new **Daily Challenge** post appears with one of the built-in holes.
 
 ## Features
 
-- Ten built-in holes, easiest first: **Bumper Lane**, **Sandy Shore**, **Plank Crossing**, **Speedway**, **Ramp Rally**, **Tunnel Run**, **Spin Cycle**, **Warp Garden**, **Windmill Way**, **Grand Tour**. Each is drawn as an editor design, so a player could build every one of them.
+- Ten built-in holes, easiest first: **Bumper Lane**, **Sandy Shore**, **Plank Crossing**, **Speedway**, **Corner Pocket**, **Tunnel Run**, **Spin Cycle**, **Warp Garden**, **Windmill Way**, **Grand Tour**. Each is drawn as an editor design, so a player could build every one of them.
 - Three.js low-poly look: floating islands, wooden walls, water, soft shadows, a fixed isometric camera with button zoom
 - Daily challenge post at 00:00 UTC once a moderator starts it, rotating through the holes, plus daily streaks
 - Rapier physics with a fixed 120 Hz step (the same result on every device's frame rate)
-- Works with mouse and touch; responsive from 360 px phones to desktop
+- Works with mouse and touch; fills the whole view from 360 px phones to desktop fullscreen, with larger controls and a two-column editor toolbox on wide screens
 - Server-timed and server-validated scores, personal bests, and a leaderboard per post (Devvit Redis)
 
 ## Course editor
@@ -36,7 +36,9 @@ Every day a new **Daily Challenge** post appears with one of the built-in holes.
 Tap **🛠 Build your own course** on any Golferit post to open the editor.
 
 - **Paint** track and water on a 10 × 14 grid. Walls are generated around the track automatically.
-- **Place** the tee, the cup and obstacles: bumpers, angled walls, ramps, tunnels, boost pads, teleporters, spinners, windmills and sliders, plus bridges (on water) and sand traps. Tap a placed obstacle again to turn it. Teleporters come as one pair.
+- **Place** the tee, the cup and obstacles: bumpers, angled walls, tunnels, boost pads, teleporters, spinners, windmills and sliders, plus bridges (on water) and sand traps. Tap a placed obstacle again to turn it. Teleporters come as one pair.
+- **Full screen** (the corner button on the grid) hides the top and bottom panels, leaving the grid, the tools and the selected tool's hint. The **×** or Esc brings them back. Scroll or pinch to zoom the grid.
+- **3D** shows the course from any angle, with a **▶ Test** button to play it straight away.
 - **Undo** steps back one stroke at a time. Drafts **autosave to the server** (one per player), so they survive app updates and follow you across devices.
 - The status bar explains anything that would stop the course from working: no tee or cup, disconnected track, tiles touching only at a corner, track surrounding empty space, and so on.
 - **▶ Test** plays the draft in the real 3D engine. Nothing is submitted to any leaderboard. Sink the ball to **verify** the course; any edit clears the verification.
@@ -157,7 +159,9 @@ src/
 
 **Each post knows its hole.** When the app creates a post it attaches `postData` (`{ kind, courseId, date, number }`). Client and server both read it from Devvit's context, so the splash shows the challenge instantly and the server validates scores against the right course. Posts without `postData` (created before daily challenges) play Meadow Mill.
 
-**Retired holes stay resolvable.** The first four holes (Meadow Mill, Bridge Bay, Slider Alley, Tunnel Twist) are out of the rotation and the practice menu, but `getCourseById` still finds them, so posts created on them keep opening the hole their scores were set on.
+**The ramp is retired.** The editor no longer offers it, saved drafts lose theirs when resumed, and new courses can't include one (`RETIRED_ITEMS`). The engine still supports it so posts already published with ramps play exactly as before.
+
+**Retired holes stay resolvable.** The first four holes (Meadow Mill, Bridge Bay, Slider Alley, Tunnel Twist) and the two that used ramps (Ramp Rally and the original Grand Tour) are out of the rotation and the practice menu, but `getCourseById` still finds them, so posts created on them keep opening the hole their scores were set on.
 
 **Editor designs build real courses.** A design is a tile string plus a list of items. `buildCourseFromDesign` traces the track's edges into the wall outline, turns water regions into ponds set slightly in from the walls, sizes each slider to its corridor, and adds scenery. It's pure and shared, so the client previews with it and the server can re-run it before anything is published.
 

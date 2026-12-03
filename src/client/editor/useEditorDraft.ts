@@ -9,6 +9,7 @@ import {
 import {
   createStarterDesign,
   parseDesign,
+  withoutRetiredItems,
   type CourseDesign,
 } from '../../shared/editor/design';
 import { ApiError, fetchDraft, saveDraft } from '../services/api';
@@ -127,7 +128,8 @@ export const useEditorDraft = () => {
       .then(({ design }) => {
         if (cancelled) return;
         // Don't open it: keep it on offer so the user can choose.
-        setSavedDraft(design ? parseDesign(design) : null);
+        const parsed = design ? parseDesign(design) : null;
+        setSavedDraft(parsed && withoutRetiredItems(parsed));
         setSaveStatus('idle');
       })
       .catch((error: unknown) => {
@@ -173,7 +175,7 @@ export const useEditorDraft = () => {
     if (!savedDraft) return;
     dispatch({ type: 'load', design: savedDraft });
     setSavedDraft(null);
-    // It's exactly what the server holds.
+    // What the server holds (minus any retired items).
     setSaveStatus('saved');
   }, [savedDraft]);
 

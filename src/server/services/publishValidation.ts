@@ -1,6 +1,6 @@
 import type { CourseDefinition } from '../../shared/types/course';
 import type { CourseDesign } from '../../shared/editor/design';
-import { parseDesign } from '../../shared/editor/design';
+import { RETIRED_ITEMS, parseDesign } from '../../shared/editor/design';
 import { buildCourseFromDesign } from '../../shared/editor/buildCourse';
 import { parseShotLog, validateShotLog } from './roundValidation';
 
@@ -26,6 +26,9 @@ export const validatePublish = (body: unknown): ValidPublish | string => {
   if (typeof body !== 'object' || body === null) return 'Malformed request';
   const design = 'design' in body ? parseDesign(body.design) : null;
   if (!design) return 'Malformed design';
+  if (design.items.some((i) => RETIRED_ITEMS.has(i.kind))) {
+    return 'Ramps are no longer available. Reopen the editor and try again.';
+  }
   const built = buildCourseFromDesign(design, 'publish');
   if (!built.ok) return built.errors[0] ?? 'This course can’t be played';
   const log = parseShotLog(body);

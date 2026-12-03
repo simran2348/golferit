@@ -3,7 +3,11 @@ import { describe, test } from 'node:test';
 import type { ShotRecord } from '../../shared/api.ts';
 import { MAX_STROKES } from '../../shared/constants/game.ts';
 import { buildCourseFromDesign } from '../../shared/editor/buildCourse.ts';
-import { createStarterDesign, withTile } from '../../shared/editor/design.ts';
+import {
+  createStarterDesign,
+  withTile,
+  type CourseDesign,
+} from '../../shared/editor/design.ts';
 import { validatePublish } from './publishValidation.ts';
 
 const design = createStarterDesign();
@@ -50,6 +54,19 @@ describe('validatePublish', () => {
     assert.match(
       String(validatePublish({ design: broken, shots: [putt], penalties: 0 })),
       /connected in one piece/
+    );
+  });
+
+  test('rejects retired items', () => {
+    const withRamp: CourseDesign = {
+      ...design,
+      items: [...design.items, { kind: 'ramp', col: 4, row: 7, rotation: 1 }],
+    };
+    assert.match(
+      String(
+        validatePublish({ design: withRamp, shots: [putt], penalties: 0 })
+      ),
+      /no longer available/
     );
   });
 

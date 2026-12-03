@@ -6,7 +6,7 @@ type ZoomControlsProps = {
 };
 
 const button =
-  'pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center text-xl font-black text-slate-700 transition hover:bg-slate-100 active:bg-slate-200 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent';
+  'pointer-events-auto flex h-11 w-11 desktop:h-12 desktop:w-12 cursor-pointer items-center justify-center text-xl font-black text-slate-700 transition hover:bg-slate-100 active:bg-slate-200 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent';
 
 /**
  * Zoom buttons (no pinch gesture, so zooming can't be mistaken for a putt).
@@ -18,7 +18,7 @@ export const ZoomControls = ({ zoom }: ZoomControlsProps) => {
     zoom.getSnapshot
   );
   return (
-    <div className="pointer-events-none absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:right-4 sm:bottom-4">
+    <div className="pointer-events-none absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:right-4 sm:bottom-4 desktop:right-6 desktop:bottom-6">
       <div className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white/90 shadow-lg shadow-sky-900/20 backdrop-blur">
         <button
           type="button"

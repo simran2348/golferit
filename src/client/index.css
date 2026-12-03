@@ -8,6 +8,10 @@
     margin: 0;
   }
 
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
   body {
     /* Matches the ocean colour so there is no flash before the first frame. */
     background-color: #2fa6d9;
@@ -24,31 +28,11 @@
 }
 
 /*
- * Expanded views (game, editor) opt in with <html class="phone-frame">. On
- * wide screens (desktop web) they show as a centred phone-sized frame instead
- * of stretching edge to edge. Phones are unaffected. Every overlay is
- * absolutely positioned inside the app and the 3D canvases size to their
- * container, so clipping #root is enough.
+ * Desktop web gives the app a wide, tall area; phones held sideways and short
+ * feed cards are wide but not tall. Sizes that need both go behind these.
  */
-@media (min-width: 640px) {
-  html.phone-frame body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(circle at 50% 35%, #1e6f97, #0b2f45);
-  }
-
-  html.phone-frame #root {
-    position: relative;
-    width: min(430px, 100%);
-    height: min(932px, 100% - 32px);
-    overflow: hidden;
-    /* Ocean colour inside the frame: no dark flash before the first frame. */
-    background-color: #2fa6d9;
-    border-radius: 28px;
-    box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
-  }
-}
+@custom-variant roomy (@media (min-width: 640px) and (min-height: 480px));
+@custom-variant desktop (@media (min-width: 1024px) and (min-height: 600px));
 
 @theme {
   --animate-notice: notice 2.2s ease-out forwards;

@@ -21,7 +21,7 @@ export const LeaderboardPanel = ({
       <div
         role="dialog"
         aria-labelledby="leaderboard-title"
-        className="animate-notice-in flex max-h-full w-full max-w-sm flex-col rounded-3xl bg-white p-5 shadow-2xl shadow-sky-950/30"
+        className="animate-notice-in flex max-h-full w-full max-w-sm roomy:max-w-md flex-col rounded-3xl bg-white p-5 shadow-2xl shadow-sky-950/30"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">

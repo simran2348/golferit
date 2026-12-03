@@ -14,10 +14,13 @@ import {
 } from '../../shared/editor/design';
 import { ItemGlyph } from './ItemGlyph';
 
-/** Cells may stretch to fill the space, but never past this aspect ratio. */
-const MAX_CELL_STRETCH = 2;
+/**
+ * Cells may stretch to fill the space, up to these ratios. Phones need the
+ * tall stretch; wide screens have room to keep cells close to square.
+ */
+const MAX_TALL_STRETCH = 2;
+const MAX_WIDE_STRETCH = 1.25;
 const MAX_ZOOM = 4;
-const BUTTON_ZOOM_STEP = 1.4;
 /** Grid lines: a darker shade of each tile colour so every cell reads. */
 const TILE_LINES: Readonly<Record<TileKind, string>> = {
   empty: '#bfdcc8',
@@ -37,6 +40,9 @@ type DesignGridProps = {
   /** The stroke turned into a pinch: undo whatever it painted. */
   onStrokeCancel: () => void;
   onPaint: (col: number, row: number, strokeStart: boolean) => void;
+  /** Panels above and below are hidden: the button becomes a cross. */
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
 };
 
 /** Scale and top-left offset (viewport px) of the grid. */
@@ -57,13 +63,13 @@ const clampNumber = (value: number, min: number, max: number) =>
 
 /**
  * Grid size at zoom 1: fills the viewport, letting cells stretch (within
- * MAX_CELL_STRETCH) so there's no empty band above/below or beside it.
+ * the limits above) so there's no empty band above/below or beside it.
  */
 const baseSize = (viewport: Size): Size => {
   let cellWidth = viewport.width / GRID_COLS;
   let cellHeight = viewport.height / GRID_ROWS;
-  cellHeight = Math.min(cellHeight, cellWidth * MAX_CELL_STRETCH);
-  cellWidth = Math.min(cellWidth, cellHeight * MAX_CELL_STRETCH);
+  cellHeight = Math.min(cellHeight, cellWidth * MAX_TALL_STRETCH);
+  cellWidth = Math.min(cellWidth, cellHeight * MAX_WIDE_STRETCH);
   return { width: cellWidth * GRID_COLS, height: cellHeight * GRID_ROWS };
 };
 
@@ -108,7 +114,7 @@ const midpoint = (a: Point, b: Point): Point => ({
 
 /**
  * Top-down grid. Press and drag to paint; one stroke = one undo step.
- * Pinch (touch), scroll or the ± buttons zoom; when zoomed, drag with two
+ * Pinch (touch) or scroll to zoom; when zoomed, drag with two
  * fingers, the right/middle mouse button or Space held to move around.
  * Pointer Events cover mouse, touch and pen; touch-action:none stops the
  * page from scrolling or zooming.
@@ -118,6 +124,8 @@ export const DesignGrid = ({
   onStrokeStart,
   onStrokeCancel,
   onPaint,
+  fullscreen,
+  onToggleFullscreen,
 }: DesignGridProps) => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -320,16 +328,6 @@ export const DesignGrid = ({
     }
   };
 
-  const zoomButton = (factor: number) =>
-    setView(
-      zoomAround(
-        viewRef.current,
-        factor,
-        { x: viewport.width / 2, y: viewport.height / 2 },
-        viewport
-      )
-    );
-
   const base = baseSize(viewport);
   const cw = base.width / GRID_COLS;
   const ch = base.height / GRID_ROWS;
@@ -364,10 +362,6 @@ export const DesignGrid = ({
       if (open(col - 1, row)) walls.push(`M${x} ${y}v${ch}`);
     }
   }
-
-  const zoomed = view.scale > 1.001;
-  const buttonClass =
-    'flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg font-black text-slate-700 shadow disabled:text-slate-300';
 
   return (
     <div
@@ -436,40 +430,34 @@ export const DesignGrid = ({
         </div>
       ) : null}
 
-      {/* Zoom buttons; stopPropagation so tapping them never paints. */}
-      <div
-        className="absolute right-2 bottom-2 flex flex-col gap-1.5"
+      {/* stopPropagation so tapping the button never paints. */}
+      <button
+        type="button"
+        aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
+        title={fullscreen ? 'Exit full screen' : 'Full screen'}
         onPointerDown={(event) => event.stopPropagation()}
+        onClick={onToggleFullscreen}
+        className="absolute right-2 bottom-2 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-lg hover:bg-white"
       >
-        <button
-          type="button"
-          aria-label="Zoom in"
-          disabled={view.scale >= MAX_ZOOM}
-          onClick={() => zoomButton(BUTTON_ZOOM_STEP)}
-          className={buttonClass}
+        <svg
+          viewBox="0 0 24 24"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          +
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom out"
-          disabled={!zoomed}
-          onClick={() => zoomButton(1 / BUTTON_ZOOM_STEP)}
-          className={buttonClass}
-        >
-          −
-        </button>
-        {zoomed ? (
-          <button
-            type="button"
-            aria-label="Fit grid"
-            onClick={() => setView({ scale: 1, x: 0, y: 0 })}
-            className={`${buttonClass} text-sm`}
-          >
-            ⤢
-          </button>
-        ) : null}
-      </div>
+          <path
+            d={
+              fullscreen
+                ? 'M6 6l12 12M18 6L6 18'
+                : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
+            }
+          />
+        </svg>
+      </button>
     </div>
   );
 };
