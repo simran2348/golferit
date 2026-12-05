@@ -16,7 +16,7 @@ Every day a new **Daily Challenge** post appears with a built-in hole or a playe
    - Sand slows the ball right down. Boost pads push it along their arrows. Roll into a teleporter and the ball pops out of its twin, still moving the same way.
    - The hole ends after 10 strokes.
 4. Use the **+ / −** buttons to zoom. Zoomed in, the camera follows the ball; **⤢** shows the whole course again. Buttons are used instead of pinch so a zoom can never be mistaken for a putt.
-5. Your score is saved if you're logged in to Reddit. Tap 🏆 to see the leaderboard.
+5. Your score is saved if you're logged in to Reddit. Tap 🏆, here or on the post itself, to see the leaderboard. The result popup shows the top 10 and lets you post your score as a comment.
 
 **Daily streak:** finish the day's challenge on that day (UTC) to extend your streak 🔥. Replaying the same day doesn't add to it, older dailies and practice posts don't count, and missing a daily resets it. Days with no daily (paused by the moderators) don't break a streak.
 
@@ -196,6 +196,7 @@ Scores are stored in a Redis sorted set per post. The score packs strokes and ti
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `GET /api/init`                 | Current user, post's challenge info, your best on this post, your streak |
 | `GET /api/leaderboard`          | Top 10, your best and rank, player count                                 |
+| `POST /api/round/comment`       | Comment your last finished round on the post, as you                     |
 | `POST /api/round/start`         | Begin an official, server-timed round                                    |
 | `POST /api/round/submit`        | Validate and record a finished round                                     |
 | `GET /api/editor/draft`         | Your saved editor draft (logged in)                                      |

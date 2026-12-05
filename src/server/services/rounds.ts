@@ -52,3 +52,44 @@ export const consumeRound = async (
   await redis.del(key);
   return parsed;
 };
+
+/** Strokes and time of a validated round, as the player may share them. */
+export type FinishedRound = { strokes: number; timeMs: number };
+
+/** Hash per post: userId -> their last finished round, until it's shared. */
+const finishedKey = (postId: string) => `finished:${postId}`;
+
+const isFinishedRound = (value: unknown): value is FinishedRound =>
+  typeof value === 'object' &&
+  value !== null &&
+  'strokes' in value &&
+  typeof value.strokes === 'number' &&
+  'timeMs' in value &&
+  typeof value.timeMs === 'number';
+
+export const saveFinishedRound = async (
+  postId: string,
+  userId: string,
+  { strokes, timeMs }: FinishedRound
+): Promise<void> => {
+  await redis.hSet(finishedKey(postId), {
+    [userId]: JSON.stringify({ strokes, timeMs }),
+  });
+};
+
+/** Take the last finished round, so each can be shared only once. */
+export const claimFinishedRound = async (
+  postId: string,
+  userId: string
+): Promise<FinishedRound | null> => {
+  const raw = await redis.hGet(finishedKey(postId), userId);
+  if (!raw) return null;
+  // Of two requests at once, only one deletes it.
+  if ((await redis.hDel(finishedKey(postId), [userId])) === 0) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isFinishedRound(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};

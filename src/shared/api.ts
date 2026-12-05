@@ -89,6 +89,11 @@ export type SubmitRoundResponse = {
   countedForStreak: boolean;
 };
 
+/** The player's last finished round was posted as a comment. */
+export type CommentScoreResponse = {
+  type: 'scoreCommented';
+};
+
 /** Publish a verified editor design as a community post. */
 export type PublishRequest = {
   design: CourseDesign;

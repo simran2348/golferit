@@ -144,11 +144,7 @@ describe('scoreLabel', () => {
   });
 
   // Reachable in the editor (par up to 6): 2 strokes on par 6.
-  test(
-    'far under par reads naturally',
-    { todo: 'bug: prints "-4 under par"' },
-    () => {
-      assert.equal(scoreLabel(2, 6), '4 under par');
-    }
-  );
+  test('far under par reads naturally', () => {
+    assert.equal(scoreLabel(2, 6), '4 under par');
+  });
 });

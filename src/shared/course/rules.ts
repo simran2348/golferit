@@ -74,6 +74,6 @@ export const scoreLabel = (strokes: number, par: number): string => {
     case 3:
       return 'Triple bogey';
     default:
-      return diff < 0 ? `${diff} under par` : `+${diff}`;
+      return diff < 0 ? `${-diff} under par` : `+${diff}`;
   }
 };

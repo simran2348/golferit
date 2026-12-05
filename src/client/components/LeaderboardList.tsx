@@ -3,7 +3,8 @@ import { formatDuration } from '../../shared/scoring';
 
 type LeaderboardListProps = {
   leaderboard: LeaderboardResponse;
-  limit?: number;
+  /** Leave out the viewer's own row when they aren't in the top 10. */
+  topOnly?: boolean;
 };
 
 const Row = ({ entry, isMe }: { entry: ScoreEntry; isMe: boolean }) => (
@@ -25,14 +26,13 @@ const Row = ({ entry, isMe }: { entry: ScoreEntry; isMe: boolean }) => (
   </li>
 );
 
-/** Ranked by strokes, then time. Appends the viewer's row if off the list. */
+/** The top 10 by strokes, then time, plus the viewer's row if off the list. */
 export const LeaderboardList = ({
   leaderboard,
-  limit = 10,
+  topOnly = false,
 }: LeaderboardListProps) => {
   const { entries, me } = leaderboard;
-  const shown = entries.slice(0, limit);
-  const meShown = me !== null && shown.some((e) => e.rank === me.rank);
+  const meShown = me !== null && entries.some((e) => e.rank === me.rank);
 
   if (entries.length === 0) {
     return (
@@ -50,10 +50,10 @@ export const LeaderboardList = ({
         <span>Strokes</span>
         <span className="w-14 text-right">Time</span>
       </li>
-      {shown.map((entry) => (
+      {entries.map((entry) => (
         <Row key={entry.rank} entry={entry} isMe={me?.rank === entry.rank} />
       ))}
-      {me && !meShown ? (
+      {me && !meShown && !topOnly ? (
         <>
           <li aria-hidden="true" className="text-center text-slate-300">
             ⋯

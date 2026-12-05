@@ -50,6 +50,7 @@ export const GameScreen = ({ course, post }: GameScreenProps) => {
       {snapshot.result && !leaderboardOpen ? (
         <ResultCard
           result={snapshot.result}
+          course={course}
           post={post}
           scoreboard={scoreboard}
           onPlayAgain={session.restart}

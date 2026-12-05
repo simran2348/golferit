@@ -69,7 +69,7 @@
 }
 
 /*
- * Slim, pale scrollbar for the editor's tool columns. Drawn by hand because
+ * Slim, pale scrollbar for panels that scroll. Drawn by hand because
  * the system's "thin" one is still wide and grows on hover. Setting
  * scrollbar-width or -color would switch this off, so only browsers without
  * the pseudo-elements (Firefox) get those.

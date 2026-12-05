@@ -1,4 +1,5 @@
 import type {
+  CommentScoreResponse,
   DraftResponse,
   ErrorCode,
   PublishRequest,
@@ -104,6 +105,13 @@ export const startRound = () =>
 
 export const submitRound = (body: SubmitRoundRequest) =>
   request('/api/round/submit', isRoundSubmitted, postJson(body));
+
+const isScoreCommented = (v: unknown): v is CommentScoreResponse =>
+  hasType(v, 'scoreCommented');
+
+/** Comment the last finished round on this post, as the player. */
+export const commentScore = () =>
+  request('/api/round/comment', isScoreCommented, postJson({}));
 
 const isDraft = (v: unknown): v is DraftResponse =>
   hasType(v, 'draft') &&

@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
 import type {
+  CommentScoreResponse,
   ErrorCode,
   ErrorResponse,
   InitResponse,
@@ -8,6 +9,7 @@ import type {
   SubmitRoundResponse,
 } from '../../shared/api';
 import { isOwnDaily, utcDateKey } from '../../shared/daily';
+import { scoreComment } from '../../shared/scoreComment';
 import { getCourseForCurrentPost, getPostData } from '../services/courses';
 import {
   getLeaderboard,
@@ -17,7 +19,12 @@ import {
 import { getStreak, recordDailyCompletion } from '../services/streaks';
 import { editor } from './editor';
 import { review } from './review';
-import { consumeRound, startRound } from '../services/rounds';
+import {
+  claimFinishedRound,
+  consumeRound,
+  saveFinishedRound,
+  startRound,
+} from '../services/rounds';
 import { parseSubmitRequest, validateRound } from '../services/roundValidation';
 
 export const api = new Hono();
@@ -147,6 +154,7 @@ api.post('/round/submit', async (c) => {
       countedForStreak
         ? recordDailyCompletion(userId, today)
         : getStreak(userId, today),
+      saveFinishedRound(postId, userId, result),
     ]);
     return c.json<SubmitRoundResponse>({
       type: 'roundSubmitted',
@@ -161,5 +169,39 @@ api.post('/round/submit', async (c) => {
   } catch (error) {
     console.error(`Round submit failed for post ${postId}:`, error);
     return fail(c, 'server', 'Could not save round');
+  }
+});
+
+/**
+ * Comment the player's last finished round on this post, from their own
+ * account. Only ever called by their tap on a button that shows the text. The
+ * score comes from the validated round, never from the request.
+ */
+api.post('/round/comment', async (c) => {
+  const { postId, userId } = context;
+  if (!postId) return fail(c, 'invalid', 'postId missing from context');
+  if (!userId) return fail(c, 'unauthenticated', 'Log in to comment');
+  try {
+    const round = await claimFinishedRound(postId, userId);
+    if (!round) return fail(c, 'not_found', 'This score was already shared');
+    try {
+      await reddit.submitComment({
+        id: postId,
+        text: scoreComment(
+          getCourseForCurrentPost(),
+          round.strokes,
+          round.timeMs
+        ),
+        runAs: 'USER',
+      });
+    } catch (error) {
+      // Nothing was posted, so let them try again.
+      await saveFinishedRound(postId, userId, round);
+      throw error;
+    }
+    return c.json<CommentScoreResponse>({ type: 'scoreCommented' });
+  } catch (error) {
+    console.error(`Score comment failed for ${userId} on ${postId}:`, error);
+    return fail(c, 'server', 'Could not post your comment. Try again.');
   }
 });

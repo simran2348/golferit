@@ -2,7 +2,7 @@ import type { ScoreboardState } from '../services/ScoreboardStore';
 import { LeaderboardList } from './LeaderboardList';
 
 type LeaderboardPanelProps = {
-  scoreboard: ScoreboardState;
+  scoreboard: Pick<ScoreboardState, 'leaderboard' | 'leaderboardError'>;
   onClose: () => void;
   onRetry: () => void;
 };
@@ -21,7 +21,7 @@ export const LeaderboardPanel = ({
       <div
         role="dialog"
         aria-labelledby="leaderboard-title"
-        className="animate-notice-in flex max-h-full w-full max-w-sm roomy:max-w-md flex-col rounded-3xl bg-white p-5 shadow-2xl shadow-sky-950/30"
+        className="animate-notice-in flex max-h-full w-full max-w-sm roomy:max-w-md flex-col rounded-3xl bg-white p-5 text-left shadow-2xl shadow-sky-950/30"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
@@ -50,7 +50,7 @@ export const LeaderboardPanel = ({
             ×
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto">
+        <div className="thin-scrollbar min-h-0 overflow-y-auto">
           {leaderboard ? (
             <LeaderboardList leaderboard={leaderboard} />
           ) : leaderboardError ? (
