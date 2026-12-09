@@ -8,6 +8,7 @@ import type {
   WaterHazard,
 } from '../types/course';
 import { isPointInPolygon, offsetPolygon } from '../course/geometry';
+import { ISLAND_MARGIN } from '../constants/game';
 import {
   GRID_COLS,
   GRID_ROWS,
@@ -503,29 +504,117 @@ const decorate = (outline: Vec2[]): SceneryItem[] => {
   return placed;
 };
 
+/** Clear air between the course island's edge and an islet's rim. */
+const ISLET_GAP = 1.4;
+/** And between two islets. */
+const ISLET_SPACING = 0.9;
+
+/** Sizes, heights and props, cycled; the first islet is the cat's. */
+const ISLET_KINDS: readonly Pick<Islet, 'radius' | 'scenery'>[] = [
+  {
+    radius: 1.6,
+    scenery: [{ kind: 'tree', position: { x: 0, z: 0 }, scale: 1 }],
+  },
+  {
+    radius: 1.2,
+    scenery: [{ kind: 'rock', position: { x: 0.2, z: 0 }, scale: 0.7 }],
+  },
+  {
+    radius: 1.0,
+    scenery: [{ kind: 'tree', position: { x: 0, z: 0.1 }, scale: 0.7 }],
+  },
+  {
+    radius: 0.8,
+    scenery: [
+      { kind: 'rock', position: { x: -0.15, z: 0.1 }, scale: 0.5 },
+      { kind: 'rock', position: { x: 0.25, z: -0.15 }, scale: 0.35 },
+    ],
+  },
+  {
+    radius: 1.3,
+    scenery: [
+      { kind: 'tree', position: { x: -0.3, z: 0 }, scale: 0.85 },
+      { kind: 'rock', position: { x: 0.55, z: 0.2 }, scale: 0.45 },
+    ],
+  },
+  { radius: 0.6, scenery: [] },
+];
+const ISLET_HEIGHTS = [-1.7, -2.4, -1.4, -2.8, -2.0, -2.6];
+
+const distanceToSegment = (p: Vec2, a: Vec2, b: Vec2): number => {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const lengthSq = dx * dx + dz * dz;
+  const t =
+    lengthSq === 0
+      ? 0
+      : Math.min(
+          Math.max(((p.x - a.x) * dx + (p.z - a.z) * dz) / lengthSq, 0),
+          1
+        );
+  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
+};
+
+const distanceToPolygon = (p: Vec2, polygon: readonly Vec2[]): number =>
+  polygon.reduce(
+    (best, a, i) =>
+      Math.min(
+        best,
+        distanceToSegment(p, a, polygon[(i + 1) % polygon.length]!)
+      ),
+    Infinity
+  );
+
+/**
+ * Small floating islands around the course: more for bigger courses, spread
+ * evenly around it, each kept clear of the island's grass and of the others.
+ * Deterministic, so every player sees the same sky.
+ */
 const islets = (outline: Vec2[]): Islet[] => {
+  const island = offsetPolygon(outline, ISLAND_MARGIN);
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
   let maxZ = -Infinity;
-  for (const p of outline) {
+  for (const p of island) {
     minX = Math.min(minX, p.x);
     maxX = Math.max(maxX, p.x);
     minZ = Math.min(minZ, p.z);
     maxZ = Math.max(maxZ, p.z);
   }
-  return [
-    {
-      id: 'islet-west',
-      position: { x: minX - 3.5, y: -1.6, z: (minZ + maxZ) / 2 },
-      radius: 1.6,
-      scenery: [{ kind: 'tree', position: { x: 0, z: 0 }, scale: 1 }],
-    },
-    {
-      id: 'islet-east',
-      position: { x: maxX + 3.2, y: -2.2, z: maxZ - 1 },
-      radius: 1.2,
-      scenery: [{ kind: 'rock', position: { x: 0.2, z: 0 }, scale: 0.7 }],
-    },
-  ];
+  const center = { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
+  const perimeter = 2 * (maxX - minX + maxZ - minZ);
+  const count = Math.min(Math.max(Math.floor(perimeter / 11), 2), 6);
+
+  const placed: Islet[] = [];
+  for (let i = 0; i < count; i++) {
+    const kind = ISLET_KINDS[i % ISLET_KINDS.length]!;
+    // Start west (where the cat always lived), then go round, a little uneven.
+    const angle =
+      Math.PI + (i / count) * Math.PI * 2 + ((i * 0.61) % 0.5) - 0.25;
+    const dir = { x: Math.cos(angle), z: Math.sin(angle) };
+    for (let t = 0; t < 40; t += 0.2) {
+      const p = { x: center.x + dir.x * t, z: center.z + dir.z * t };
+      if (isPointInPolygon(p, island)) continue;
+      if (distanceToPolygon(p, island) < kind.radius + ISLET_GAP) continue;
+      const crowded = placed.some(
+        (other) =>
+          Math.hypot(other.position.x - p.x, other.position.z - p.z) <
+          other.radius + kind.radius + ISLET_SPACING
+      );
+      if (crowded) continue;
+      placed.push({
+        id: `islet-${i}`,
+        position: {
+          x: p.x,
+          y: ISLET_HEIGHTS[i % ISLET_HEIGHTS.length]!,
+          z: p.z,
+        },
+        radius: kind.radius,
+        scenery: kind.scenery,
+      });
+      break;
+    }
+  }
+  return placed;
 };

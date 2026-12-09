@@ -1,16 +1,17 @@
 import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
-import type {
-  CommentScoreResponse,
-  ErrorCode,
-  ErrorResponse,
-  InitResponse,
-  StartRoundResponse,
-  SubmitRoundResponse,
+import {
+  SCORE_COMMENT_MAX_LENGTH,
+  type CommentScoreResponse,
+  type ErrorCode,
+  type ErrorResponse,
+  type InitResponse,
+  type StartRoundResponse,
+  type SubmitRoundResponse,
 } from '../../shared/api';
 import { isOwnDaily, utcDateKey } from '../../shared/daily';
-import { scoreComment } from '../../shared/scoreComment';
 import { getCurrentPost } from '../services/courses';
+import { postScoreReply } from '../services/scoreThread';
 import {
   getLeaderboard,
   getPersonalBest,
@@ -179,25 +180,37 @@ api.post('/round/submit', async (c) => {
 });
 
 /**
- * Comment the player's last finished round on this post, from their own
- * account. Only ever called by their tap on a button that shows the text. The
- * score comes from the validated round, never from the request.
+ * Post the player's own words about the round they just finished, from their
+ * account, as a reply under the post's pinned score thread (never top-level).
+ * Once per finished round, so it can't be used to spam.
  */
 api.post('/round/comment', async (c) => {
   const { postId, userId } = context;
   if (!postId) return fail(c, 'invalid', 'postId missing from context');
   if (!userId) return fail(c, 'unauthenticated', 'Log in to comment');
-  const current = getCurrentPost();
-  if (!current) return fail(c, 'not_found', UNAVAILABLE);
+  if (!getCurrentPost()) return fail(c, 'not_found', UNAVAILABLE);
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return fail(c, 'invalid', 'Body must be JSON');
+  }
+  const text =
+    typeof body === 'object' &&
+    body !== null &&
+    'text' in body &&
+    typeof body.text === 'string'
+      ? body.text.trim()
+      : '';
+  if (!text) return fail(c, 'invalid', 'Write something to post');
+  if (text.length > SCORE_COMMENT_MAX_LENGTH) {
+    return fail(c, 'invalid', 'That comment is too long');
+  }
   try {
     const round = await claimFinishedRound(postId, userId);
     if (!round) return fail(c, 'not_found', 'This score was already shared');
     try {
-      await reddit.submitComment({
-        id: postId,
-        text: scoreComment(current.course, round.strokes, round.timeMs),
-        runAs: 'USER',
-      });
+      await postScoreReply(postId, text);
     } catch (error) {
       // Nothing was posted, so let them try again.
       await saveFinishedRound(postId, userId, round);

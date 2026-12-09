@@ -8,6 +8,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  PlaneGeometry,
   Shape,
   ShapeGeometry,
   SphereGeometry,
@@ -505,14 +506,20 @@ const roundedSquare = (size: number, radius: number): ShapeGeometry => {
   return geometry;
 };
 
-/** Flat bunker with a darker lip; ripples of raked sand on top. */
+const square = (size: number): PlaneGeometry => {
+  const geometry = new PlaneGeometry(size, size);
+  geometry.rotateX(-Math.PI / 2);
+  return geometry;
+};
+
+/** Flat square bunker with a darker lip; ripples of raked sand on top. */
 const createSand = (sand: SandObstacle, materials: Materials): Group => {
   const group = new Group();
   group.name = sand.id;
   group.position.set(sand.position.x, 0, sand.position.z);
-  const rim = new Mesh(roundedSquare(sand.size, 0.4), materials.sandRim);
+  const rim = new Mesh(square(sand.size), materials.sandRim);
   rim.position.y = 0.004;
-  const bed = new Mesh(roundedSquare(sand.size - 0.12, 0.34), materials.sand);
+  const bed = new Mesh(square(sand.size - 0.12), materials.sand);
   bed.position.y = 0.007;
   rim.receiveShadow = true;
   bed.receiveShadow = true;

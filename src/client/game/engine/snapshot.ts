@@ -85,7 +85,8 @@ export const renderCourseSnapshot = (
     const scene = new Scene();
     const course3d = createCourseScene(
       { ...course, islets: [] },
-      createMaterials()
+      createMaterials(),
+      { birds: false }
     );
     // Pose the moving parts (windmill blades, spinners) at time zero.
     for (const updatable of course3d.updatables) updatable.update(0, 0);

@@ -2,6 +2,7 @@ import { Box3, Group, Vector3, type Mesh } from 'three';
 import type { CourseDefinition } from '../../../shared/types/course';
 import type { Fadeable, Updatable } from '../engine/types';
 import { createBall, createTee } from './ball';
+import { createBirds } from './birds';
 import { createBridges } from './bridges';
 import { createCup } from './cup';
 import type { Materials } from './materials';
@@ -29,7 +30,8 @@ export type CourseScene = {
 /** Build the complete renderable course from shared course data. */
 export const createCourseScene = (
   course: CourseDefinition,
-  materials: Materials
+  materials: Materials,
+  { birds = true }: { birds?: boolean } = {}
 ): CourseScene => {
   const root = new Group();
   root.name = `course-${course.id}`;
@@ -61,10 +63,27 @@ export const createCourseScene = (
     .getCenter(new Vector3());
   const shadowBounds = new Box3().setFromObject(root);
 
+  // Added after the shadow bounds: they fly far out and cast no shadows.
+  const flock = birds
+    ? createBirds(
+        framingCenter,
+        new Box3()
+          .setFromPoints(framingPoints)
+          .getSize(new Vector3())
+          .length() / 2
+      )
+    : null;
+  if (flock) root.add(flock.group);
+
   return {
     root,
     ball,
-    updatables: [cup.updatable, ...obstacles.updatables, ...scenery.updatables],
+    updatables: [
+      cup.updatable,
+      ...obstacles.updatables,
+      ...scenery.updatables,
+      ...(flock ? [flock.updatable] : []),
+    ],
     fadeables: obstacles.fadeables,
     framingPoints,
     framingCenter,

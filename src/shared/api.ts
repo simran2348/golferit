@@ -90,7 +90,15 @@ export type SubmitRoundResponse = {
   countedForStreak: boolean;
 };
 
-/** The player's last finished round was posted as a comment. */
+/** Longest score comment a player can post. */
+export const SCORE_COMMENT_MAX_LENGTH = 500;
+
+/** The player's own words about their last finished round. */
+export type CommentScoreRequest = {
+  text: string;
+};
+
+/** Posted as a reply under the post's pinned score thread. */
 export type CommentScoreResponse = {
   type: 'scoreCommented';
 };

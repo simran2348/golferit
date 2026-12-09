@@ -16,7 +16,7 @@ Every day a new **Daily Challenge** post appears with a player's course the mode
    - Sand slows the ball right down. Boost pads push it along their arrows. Roll into a teleporter and the ball pops out of its twin, still moving the same way.
    - The hole ends after 10 strokes.
 4. Use the **+ / −** buttons to zoom. Zoomed in, the camera follows the ball; **⤢** shows the whole course again. Buttons are used instead of pinch so a zoom can never be mistaken for a putt.
-5. Your score is saved if you're logged in to Reddit. Tap 🏆 on the post to see the leaderboard. In the game, **360°** (under 🏆) shows the course on its own: drag to spin, pinch or scroll to zoom. Windmills and tunnels turn see-through as the ball reaches them, so you can follow it through. The result popup shows the top 10 and lets you post your score as a comment.
+5. Your score is saved if you're logged in to Reddit. Tap 🏆 on the post to see the leaderboard. In the game, **360°** (under 🏆) shows the course on its own: drag to spin, pinch or scroll to zoom. Windmills and tunnels turn see-through as the ball reaches them, so you can follow it through. The result popup shows the top 10 and a comment box, pre-filled with your score and yours to edit. It's posted from your account as a reply under the app's pinned score comment on that post (created on the first score), never as a top-level comment, and only once per finished round.
 
 **Daily streak:** finish the day's challenge on that day (UTC) to extend your streak 🔥. Replaying the same day doesn't add to it, older dailies and community courses don't count, and missing a daily resets it. Days with no daily (paused by the moderators) don't break a streak.
 
@@ -25,7 +25,7 @@ Every day a new **Daily Challenge** post appears with a player's course the mode
 ## Features
 
 - Every course is built by a player in the editor: community courses, and daily challenges the moderators approve
-- Three.js low-poly look: floating islands, wooden walls, water, soft shadows, a fixed isometric camera with button zoom
+- Three.js low-poly look: floating islands (more around bigger courses), a cat at play, gliding birds, wooden walls, water, soft shadows, a fixed isometric camera with button zoom
 - Daily challenge post at 00:00 UTC once a moderator starts it, using the next approved player course, plus daily streaks
 - Rapier physics with a fixed 120 Hz step (the same result on every device's frame rate)
 - Works with mouse and touch; fills the whole view from 360 px phones to desktop fullscreen, with larger controls and a two-column editor toolbox on wide screens
@@ -194,7 +194,7 @@ Scores are stored in a Redis sorted set per post. The score packs strokes and ti
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `GET /api/init`                 | Current user, post's challenge info, your best on this post, your streak |
 | `GET /api/leaderboard`          | Top 10, your best and rank, player count                                 |
-| `POST /api/round/comment`       | Comment your last finished round on the post, as you                     |
+| `POST /api/round/comment`       | Your own text about your last round, as a reply under the pinned comment |
 | `POST /api/round/start`         | Begin an official, server-timed round                                    |
 | `POST /api/round/submit`        | Validate and record a finished round                                     |
 | `GET /api/editor/draft`         | Your saved editor draft (logged in)                                      |

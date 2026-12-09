@@ -1,5 +1,6 @@
 import { exitExpandedMode, getWebViewMode } from '@devvit/web/client';
 import { useState } from 'react';
+import { SCORE_COMMENT_MAX_LENGTH } from '../../shared/api';
 import { scoreComment } from '../../shared/scoreComment';
 import type { CourseDefinition } from '../../shared/types/course';
 import { formatDuration } from '../../shared/scoring';
@@ -88,8 +89,12 @@ const SaveStatus = ({
   }
 };
 
-/** Shows the exact comment, then posts it as the player when they tap. */
-const CommentScore = ({ text }: { text: string }) => {
+/**
+ * The player's own comment, pre-filled with their score and editable. Posted
+ * from their account as a reply under the post's pinned score thread.
+ */
+const CommentScore = ({ initialText }: { initialText: string }) => {
+  const [text, setText] = useState(initialText);
   const [state, setState] = useState<'idle' | 'posting' | 'posted'>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -97,7 +102,7 @@ const CommentScore = ({ text }: { text: string }) => {
     setState('posting');
     setError(null);
     try {
-      await commentScore();
+      await commentScore({ text: text.trim() });
       setState('posted');
     } catch (caught) {
       setState('idle');
@@ -109,21 +114,41 @@ const CommentScore = ({ text }: { text: string }) => {
     }
   };
 
+  const posted = state === 'posted';
   return (
-    <div className="rounded-2xl border-2 border-slate-100 p-3">
-      <div className="flex items-center gap-3 text-left">
-        <p className="min-w-0 flex-1 text-sm text-slate-700">{text}</p>
+    <div className="flex flex-col gap-2 rounded-2xl border-2 border-slate-100 p-3 text-left">
+      <label
+        htmlFor="score-comment"
+        className="text-xs font-bold tracking-widest text-slate-400 uppercase"
+      >
+        Comment on the post
+      </label>
+      <textarea
+        id="score-comment"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        disabled={state !== 'idle'}
+        maxLength={SCORE_COMMENT_MAX_LENGTH}
+        rows={2}
+        className="block w-full resize-none rounded-xl border-2 border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none focus:border-sky-500 disabled:bg-slate-50 disabled:text-slate-500"
+      />
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-xs text-slate-500">
+          {posted
+            ? 'Posted under the pinned score comment.'
+            : 'Goes under the pinned score comment. Edit it as you like.'}
+        </p>
         <button
           type="button"
-          disabled={state !== 'idle'}
+          disabled={state !== 'idle' || text.trim() === ''}
           onClick={() => void post()}
           className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
-            state === 'posted'
+            posted
               ? 'bg-emerald-100 text-emerald-800'
               : 'bg-slate-800 text-white enabled:hover:bg-slate-700 disabled:opacity-60'
           }`}
         >
-          {state === 'posted'
+          {posted
             ? 'Commented ✓'
             : state === 'posting'
               ? 'Posting…'
@@ -131,7 +156,7 @@ const CommentScore = ({ text }: { text: string }) => {
         </button>
       </div>
       {error ? (
-        <p role="alert" className="mt-2 text-left text-xs text-red-600">
+        <p role="alert" className="text-xs text-red-600">
           {error}
         </p>
       ) : null}
@@ -207,7 +232,11 @@ export const ResultCard = ({
 
           {official ? (
             <CommentScore
-              text={scoreComment(course, official.strokes, official.timeMs)}
+              initialText={scoreComment(
+                course,
+                official.strokes,
+                official.timeMs
+              )}
             />
           ) : null}
 

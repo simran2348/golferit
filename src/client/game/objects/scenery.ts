@@ -6,8 +6,8 @@ import {
   Mesh,
   type BufferGeometry,
 } from 'three';
-import type { Islet, SceneryItem, Vec2 } from '../../../shared/types/course';
-import { CAT_SCALE, createCat } from './cat';
+import type { Islet, SceneryItem } from '../../../shared/types/course';
+import { CAT_SCALE, createCat, type CatArea } from './cat';
 import type { Updatable } from '../engine/types';
 import type { Materials } from './materials';
 
@@ -59,27 +59,28 @@ const createSceneryItem = (
 };
 
 const ISLET_THICKNESS = 0.45;
-/** Tree foliage radius at scale 1 (the cat circles just outside it). */
+/** Tree foliage radius at scale 1 (the cat stays outside it). */
 const FOLIAGE_RADIUS = 0.6;
 /** Keep the cat this far in from the islet's edge. */
 const EDGE_MARGIN = 0.25;
 
 /**
- * Where the cat runs: around the islet's first tree, just clear of the
- * foliage, without stepping off the edge. No tree (or no room): a circle
- * around the islet's centre instead.
+ * Where the cat roams: the ring between the islet's first tree (the foliage
+ * hangs too low to walk under) and the edge. No tree, or no room: the whole
+ * islet around its centre.
  */
-const catOrbit = (islet: Islet): [Vec2, number] => {
+const catArea = (islet: Islet): CatArea => {
+  const outer = islet.radius - EDGE_MARGIN - 0.1;
   const tree = islet.scenery.find((item) => item.kind === 'tree');
   if (tree) {
     // Clear of the foliage by about half a cat.
-    const radius = FOLIAGE_RADIUS * tree.scale + 0.15 * CAT_SCALE;
+    const inner = FOLIAGE_RADIUS * tree.scale + 0.08 * CAT_SCALE;
     const fromCenter = Math.hypot(tree.position.x, tree.position.z);
-    if (fromCenter + radius <= islet.radius - EDGE_MARGIN) {
-      return [tree.position, radius];
+    if (fromCenter + inner + 0.35 <= outer) {
+      return { center: tree.position, inner, outer: outer - fromCenter };
     }
   }
-  return [{ x: 0, z: 0 }, Math.max(islet.radius * 0.55, 0.3)];
+  return { center: { x: 0, z: 0 }, inner: 0.15, outer: Math.max(outer, 0.4) };
 };
 
 /** Small decorative floating island that bobs gently. */
@@ -113,7 +114,7 @@ const createIslet = (
   }
 
   // The first islet has a resident cat, playing with yarn around its tree.
-  const cat = index === 0 ? createCat(...catOrbit(islet)) : null;
+  const cat = index === 0 ? createCat(catArea(islet)) : null;
   if (cat) group.add(cat.group);
 
   const baseY = islet.position.y;
