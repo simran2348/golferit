@@ -3,7 +3,7 @@ import './index.css';
 import { context, requestExpandedMode } from '@devvit/web/client';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { courseForPost, parsePostData, postLabel } from '../shared/daily';
+import { playablePost, postLabel } from '../shared/daily';
 import type { LeaderboardResponse } from '../shared/api';
 import { CourseSnapshot } from './components/CourseSnapshot';
 import { loadSnapshot } from './game/engine/loadSnapshot';
@@ -21,7 +21,7 @@ loadSnapshot().catch(() => {
 const Logo = () => (
   <h1
     aria-label="Golferit"
-    className="text-4xl roomy:text-5xl font-black tracking-tight text-white drop-shadow-[0_4px_0_rgba(12,74,110,0.35)]"
+    className="text-5xl roomy:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_0_rgba(12,74,110,0.35)]"
   >
     <span aria-hidden="true">
       Golfer
@@ -78,9 +78,8 @@ const ReviewButton = () => {
  * right.
  */
 export const Splash = () => {
-  const [post] = useState(() => parsePostData(context.postData));
-  const course = courseForPost(post);
-  const label = postLabel(post);
+  // Null on posts made with the removed built-in holes.
+  const [playable] = useState(() => playablePost(context.postData));
   const player = usePlayer();
   const [boardOpen, setBoardOpen] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardResponse | null>(
@@ -99,7 +98,7 @@ export const Splash = () => {
   };
 
   return (
-    <main className="relative flex h-full flex-col items-center gap-2 overflow-hidden bg-[#2fa6d9] px-4 pt-8 pb-4 text-center select-none short:gap-1.5 short:pt-3 short:pb-2 roomy:gap-3 roomy:pt-10">
+    <main className="relative flex h-full flex-col items-center gap-2 overflow-hidden bg-[#2fa6d9] px-4 pt-4 pb-4 text-center select-none short:gap-1.5 short:pt-2 short:pb-2 roomy:gap-3 roomy:pt-5">
       <button
         type="button"
         aria-label="Open leaderboard"
@@ -114,27 +113,39 @@ export const Splash = () => {
       </button>
       <Logo />
       <div className="relative rounded-xl bg-white/90 px-3 py-1 shadow-lg shadow-sky-900/20 roomy:rounded-2xl roomy:px-4 roomy:py-1.5">
-        {label ? (
-          <p className="text-[9px] font-bold tracking-widest text-emerald-600 uppercase roomy:text-[10px]">
-            {label}
+        {playable ? (
+          <>
+            <p className="text-[9px] font-bold tracking-widest text-emerald-600 uppercase roomy:text-[10px]">
+              {postLabel(playable.post)}
+            </p>
+            <p className="text-sm font-extrabold text-slate-800 roomy:text-base">
+              {playable.course.name} · Par {playable.course.par}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm font-extrabold text-slate-800 roomy:text-base">
+            This course is no longer available
           </p>
-        ) : null}
-        <p className="text-sm font-extrabold text-slate-800 roomy:text-base">
-          {course.name} · Par {course.par}
-        </p>
+        )}
       </div>
-      <CourseSnapshot
-        course={course}
-        className="min-h-0 w-full max-w-4xl flex-1"
-      />
+      {playable ? (
+        <CourseSnapshot
+          course={playable.course}
+          className="min-h-0 w-full max-w-4xl flex-1"
+        />
+      ) : (
+        <div className="flex-1" />
+      )}
       <div className="relative flex flex-wrap items-center justify-center gap-2">
-        <button
-          type="button"
-          className="cursor-pointer rounded-full bg-orange-500 px-6 py-2 text-base font-extrabold text-white shadow-[0_4px_0_#c2410c] transition hover:bg-orange-400 active:translate-y-0.5 active:shadow-[0_1px_0_#c2410c]"
-          onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
-        >
-          Play
-        </button>
+        {playable ? (
+          <button
+            type="button"
+            className="cursor-pointer rounded-full bg-orange-500 px-6 py-2 text-base font-extrabold text-white shadow-[0_4px_0_#c2410c] transition hover:bg-orange-400 active:translate-y-0.5 active:shadow-[0_1px_0_#c2410c]"
+            onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
+          >
+            Play
+          </button>
+        ) : null}
         {player.status === 'ready' && player.username ? <ReviewButton /> : null}
       </div>
       <button

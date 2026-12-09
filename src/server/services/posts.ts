@@ -1,21 +1,20 @@
 import { redis, reddit } from '@devvit/web/server';
 import {
-  courseForPost,
   dailyPostData,
   formatChallengeDate,
-  isCommunityTurn,
   legacyChallengeNumber,
   previousDateKey,
-  type DailySource,
 } from '../../shared/daily';
-import { listApproved, removeApproved } from './submissions';
+import { clearSubmissions, listApproved, removeApproved } from './submissions';
 
 const dailyKey = (dateKey: string) => `daily:${dateKey}`;
 /** Number of the most recent daily posted in this subreddit. */
 const DAILY_COUNT_KEY = 'dailyCount';
-/** How many of those were built-in holes: their place in the rotation. */
+/**
+ * No longer written: from when built-in holes and player courses took turns.
+ * Cleared by a reset.
+ */
 const BUILT_IN_COUNT_KEY = 'dailyBuiltInCount';
-/** 'community' or 'builtIn': what the most recent daily was. */
 const LAST_SOURCE_KEY = 'dailyLastSource';
 /** Date of the most recent daily posted in this subreddit. */
 const LAST_DAILY_KEY = 'lastDailyDate';
@@ -84,62 +83,36 @@ const dailySequence = async (
     : { lastNumber: 0, lastDate: '' };
 };
 
-/**
- * Pick the next daily's hole: the first approved player course and the
- * built-in rotation take turns; with no approved courses it's all built-in.
- */
-const nextSource = async (
-  lastNumber: number
-): Promise<{
-  source: DailySource;
-  submissionId: string | null;
-  /** Built-in dailies posted, once this one is. */
-  builtInCount: number;
-}> => {
-  const [queue, lastSource, storedCount] = await Promise.all([
-    listApproved(),
-    redis.get(LAST_SOURCE_KEY),
-    redis.get(BUILT_IN_COUNT_KEY),
-  ]);
-  // Every daily was built-in before player courses could be.
-  const posted =
-    storedCount === undefined ? lastNumber : Number(storedCount) || 0;
-  const [first] = queue;
-  if (first && isCommunityTurn(lastSource === 'community', queue.length)) {
-    const { design, author, creatorStrokes } = first;
-    return {
-      source: { kind: 'community', course: { design, author, creatorStrokes } },
-      submissionId: first.id,
-      builtInCount: posted,
-    };
-  }
-  return {
-    source: { kind: 'builtIn', builtInNumber: posted + 1 },
-    submissionId: null,
-    builtInCount: posted + 1,
-  };
-};
+export type DailyPostResult =
+  | { status: 'created' | 'exists'; postId: string }
+  /** No approved course is waiting: nothing was posted. */
+  | { status: 'noCourse' };
 
 /**
- * Create the daily challenge post for a UTC date, at most once. Safe to call
- * from the cron task and the moderator menu. Numbers
- * count posted dailies, so after a pause the next one is simply +1.
+ * Create the daily challenge post for a UTC date, at most once, with the
+ * first approved course in the queue (which then leaves it). Safe to call
+ * from the cron task and the moderator menu. Numbers count posted dailies,
+ * so after a pause, or a day without a course, the next one is simply +1.
  */
 export const ensureDailyPost = async (
   dateKey: string
-): Promise<{ postId: string; created: boolean }> => {
+): Promise<DailyPostResult> => {
   const existing = await redis.get(dailyKey(dateKey));
-  if (existing) return { postId: existing, created: false };
+  if (existing) return { status: 'exists', postId: existing };
+
+  const [next] = await listApproved();
+  if (!next) return { status: 'noCourse' };
 
   const { lastNumber, lastDate } = await dailySequence(dateKey);
   const number = lastNumber + 1;
-  const { source, submissionId, builtInCount } = await nextSource(lastNumber);
-  const postData = dailyPostData(dateKey, number, source);
-  const course = courseForPost(postData);
-  const credit =
-    source.kind === 'community' ? ` by u/${source.course.author}` : '';
+  const { design, author, creatorStrokes } = next;
+  const postData = dailyPostData(dateKey, number, {
+    design,
+    author,
+    creatorStrokes,
+  });
   const post = await reddit.submitCustomPost({
-    title: `Golferit Daily #${number}: ${course.name}${credit} (${formatChallengeDate(dateKey)})`,
+    title: `Golferit Daily #${number}: ${design.name.trim()} by u/${author} (${formatChallengeDate(dateKey)})`,
     postData,
   });
   // Recorded only after the post exists, so a failed post skips no number.
@@ -148,11 +121,34 @@ export const ensureDailyPost = async (
     redis.set(previousDailyKey(dateKey), lastDate),
     redis.set(LAST_DAILY_KEY, dateKey),
     redis.set(DAILY_COUNT_KEY, String(number)),
-    redis.set(LAST_SOURCE_KEY, source.kind),
-    redis.set(BUILT_IN_COUNT_KEY, String(builtInCount)),
-    submissionId ? removeApproved(submissionId) : undefined,
+    removeApproved(next.id),
   ]);
-  return { postId: post.id, created: true };
+  return { status: 'created', postId: post.id };
+};
+
+/**
+ * Start daily challenges over: the next daily is #1, today can be posted
+ * again, and automatic posts stay off until a moderator posts one (or
+ * resumes). Empties the review list and the approved queue. Daily posts
+ * already made stay up and playable.
+ */
+export const resetDailies = async (todayKey: string): Promise<void> => {
+  await Promise.all([
+    // '0' rather than deleting it: a missing count means "carry on from
+    // yesterday's date-based number" for subreddits from before the count.
+    redis.set(DAILY_COUNT_KEY, '0'),
+    redis.del(
+      LAST_DAILY_KEY,
+      BUILT_IN_COUNT_KEY,
+      LAST_SOURCE_KEY,
+      DAILY_STARTED_KEY,
+      DAILY_PAUSED_KEY,
+      // Recent dailies would otherwise count as "started" and block today.
+      dailyKey(todayKey),
+      dailyKey(previousDateKey(todayKey))
+    ),
+    clearSubmissions(),
+  ]);
 };
 
 /**

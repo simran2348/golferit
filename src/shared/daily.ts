@@ -1,6 +1,5 @@
 import type { CourseDefinition } from './types/course';
 import { MAX_STROKES } from './constants/game';
-import { COURSE_CATALOG, DEFAULT_COURSE, getCourseById } from './courses';
 import { buildCourseFromDesign } from './editor/buildCourse';
 import { parseDesign, type CourseDesign } from './editor/design';
 
@@ -10,18 +9,13 @@ import { parseDesign, type CourseDesign } from './editor/design';
  */
 export type DailyPostData = {
   kind: 'daily';
-  /** A built-in hole's id, or COMMUNITY_COURSE_ID with `community` set. */
+  /** Always COMMUNITY_COURSE_ID (built-in holes used to go here). */
   courseId: string;
   /** UTC date key, YYYY-MM-DD. */
   date: string;
   number: number;
-  /** A player's approved course, when the daily isn't a built-in hole. */
-  community?: CommunityCourse;
-};
-
-export type PracticePostData = {
-  kind: 'practice';
-  courseId: string;
+  /** The player's course a moderator approved. */
+  community: CommunityCourse;
 };
 
 /**
@@ -39,8 +33,11 @@ export type CommunityCourse = {
 
 export type CommunityPostData = CommunityCourse & { kind: 'community' };
 
-export type GolferitPostData =
-  DailyPostData | PracticePostData | CommunityPostData;
+/**
+ * Every post plays a player's course. Posts made on the old built-in holes
+ * (removed) have no playable course: they parse to null.
+ */
+export type GolferitPostData = DailyPostData | CommunityPostData;
 
 /** Shared id for community courses; leaderboards are per post anyway. */
 export const COMMUNITY_COURSE_ID = 'community';
@@ -65,53 +62,25 @@ export const previousDateKey = (key: string): string =>
 export const legacyChallengeNumber = (key: string): number =>
   Math.round((dateKeyToMs(key) - dateKeyToMs(DAILY_EPOCH)) / DAY_MS) + 1;
 
-/** The nth built-in daily plays the nth hole of the rotation. */
-export const courseForNumber = (number: number): CourseDefinition => {
-  const count = COURSE_CATALOG.length;
-  const index = (((number - 1) % count) + count) % count;
-  return COURSE_CATALOG[index] ?? DEFAULT_COURSE;
-};
-
-/**
- * Where a daily's hole comes from. Built-in dailies have their own count, so
- * community dailies in between don't make the rotation skip holes.
- */
-export type DailySource =
-  | { kind: 'builtIn'; builtInNumber: number }
-  | { kind: 'community'; course: CommunityCourse };
-
-/** Player courses and built-in holes take turns while any are queued. */
-export const isCommunityTurn = (
-  lastWasCommunity: boolean,
-  queued: number
-): boolean => queued > 0 && !lastWasCommunity;
-
+/** A daily always plays a player's course, approved by a moderator. */
 export const dailyPostData = (
   key: string,
   number: number,
-  source: DailySource
-): DailyPostData =>
-  source.kind === 'community'
-    ? {
-        kind: 'daily',
-        courseId: COMMUNITY_COURSE_ID,
-        date: key,
-        number,
-        community: source.course,
-      }
-    : {
-        kind: 'daily',
-        courseId: courseForNumber(source.builtInNumber).id,
-        date: key,
-        number,
-      };
+  course: CommunityCourse
+): DailyPostData => ({
+  kind: 'daily',
+  courseId: COMMUNITY_COURSE_ID,
+  date: key,
+  number,
+  community: course,
+});
 
 /**
  * Creators can play their own daily for the streak, but they've practised it,
  * so their scores stay off its leaderboard.
  */
 export const isOwnDaily = (post: GolferitPostData, username: string): boolean =>
-  post.kind === 'daily' && post.community?.author === username;
+  post.kind === 'daily' && post.community.author === username;
 
 /**
  * Is a streak still alive today? `lastDate` is the player's last daily
@@ -159,28 +128,21 @@ export const formatChallengeDate = (key: string): string =>
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Validate post data from context. Posts created before daily challenges have
- * none and become practice posts on the default course.
+ * Validate post data from context. Null when the post has no playable course:
+ * posts on the removed built-in holes, or posts from before post data.
  */
-export const parsePostData = (value: unknown): GolferitPostData => {
-  const fallback: PracticePostData = {
-    kind: 'practice',
-    courseId: DEFAULT_COURSE.id,
-  };
-  if (typeof value !== 'object' || value === null) return fallback;
+export const parsePostData = (value: unknown): GolferitPostData | null => {
+  if (typeof value !== 'object' || value === null) return null;
   const kind = 'kind' in value ? value.kind : undefined;
   if (kind === 'community') {
     const course = parseCommunityCourse(value);
-    return course ? { kind: 'community', ...course } : fallback;
+    return course ? { kind: 'community', ...course } : null;
   }
-  const courseId = 'courseId' in value ? value.courseId : undefined;
-  if (typeof courseId !== 'string') return fallback;
+  if (kind !== 'daily') return null;
   const community =
     'community' in value ? parseCommunityCourse(value.community) : null;
-  const isCommunity = courseId === COMMUNITY_COURSE_ID && community !== null;
-  if (!isCommunity && !getCourseById(courseId)) return fallback;
   if (
-    kind === 'daily' &&
+    community &&
     'date' in value &&
     typeof value.date === 'string' &&
     DATE_KEY.test(value.date) &&
@@ -189,13 +151,13 @@ export const parsePostData = (value: unknown): GolferitPostData => {
   ) {
     return {
       kind: 'daily',
-      courseId,
+      courseId: COMMUNITY_COURSE_ID,
       date: value.date,
       number: value.number,
-      ...(isCommunity ? { community } : {}),
+      community,
     };
   }
-  return isCommunity ? fallback : { kind: 'practice', courseId };
+  return null;
 };
 
 /**
@@ -232,36 +194,32 @@ export const buildCommunityCourse = (
   return course;
 };
 
-/** The player's course a post carries, if it isn't a built-in hole. */
+/** The player's course a post carries. */
 export const communityCourseOf = (
   postData: GolferitPostData
-): CommunityCourse | undefined =>
-  postData.kind === 'community'
-    ? postData
-    : postData.kind === 'daily'
-      ? postData.community
-      : undefined;
-
-export const courseForPost = (postData: GolferitPostData): CourseDefinition => {
-  const community = communityCourseOf(postData);
-  if (community)
-    return buildCommunityCourse(community.design) ?? DEFAULT_COURSE;
-  return postData.kind === 'community'
-    ? DEFAULT_COURSE
-    : (getCourseById(postData.courseId) ?? DEFAULT_COURSE);
-};
+): CommunityCourse =>
+  postData.kind === 'community' ? postData : postData.community;
 
 /**
- * Label for the HUD and splash: "Daily Challenge #12" or "Community Course".
- * Old practice posts still play, without a label.
+ * The playable course. Null only if the design no longer builds, which
+ * parsePostData already rules out.
  */
-export const postLabel = (postData: GolferitPostData): string | null => {
-  switch (postData.kind) {
-    case 'daily':
-      return `Daily Challenge #${postData.number}`;
-    case 'community':
-      return 'Community Course';
-    case 'practice':
-      return null;
-  }
+export const courseForPost = (
+  postData: GolferitPostData
+): CourseDefinition | null =>
+  buildCommunityCourse(communityCourseOf(postData).design);
+
+/** Post data and its course, or null if this post has nothing to play. */
+export const playablePost = (
+  value: unknown
+): { post: GolferitPostData; course: CourseDefinition } | null => {
+  const post = parsePostData(value);
+  const course = post && courseForPost(post);
+  return post && course ? { post, course } : null;
 };
+
+/** Label for the HUD and splash: "Daily Challenge #12" or "Community Course". */
+export const postLabel = (postData: GolferitPostData): string =>
+  postData.kind === 'daily'
+    ? `Daily Challenge #${postData.number}`
+    : 'Community Course';

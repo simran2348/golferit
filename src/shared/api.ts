@@ -13,7 +13,8 @@ export type InitResponse = {
   postId: string;
   /** Resolved server-side from trusted Devvit context; null when logged out. */
   username: string | null;
-  post: GolferitPostData;
+  /** Null if this post has no playable course (a removed built-in hole). */
+  post: GolferitPostData | null;
   /** Viewer's best on this post; null if none or logged out. */
   best: ScoreEntry | null;
   /** Null when logged out. */
@@ -126,8 +127,8 @@ export type SubmitDailyResponse = {
   type: 'dailySubmitted';
 };
 
-/** Longest reason a moderator can give when rejecting a course. */
-export const REJECT_REASON_MAX_LENGTH = 300;
+/** Longest remarks a moderator can send with a decision. */
+export const REVIEW_REMARKS_MAX_LENGTH = 300;
 
 /** A player's course offered as a daily challenge. */
 export type CourseSubmission = CommunityCourse & {
@@ -156,7 +157,7 @@ export type ReviewAction = 'approve' | 'reject' | 'remove';
 export type ReviewDecisionRequest = {
   id: string;
   action: ReviewAction;
-  /** Sent to the creator with a rejection. */
+  /** Moderator's remarks, sent to the creator with an approval or rejection. */
   reason?: string;
 };
 

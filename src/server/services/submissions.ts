@@ -115,3 +115,8 @@ export const rejectSubmission = async (
 /** Returns false if it wasn't in the queue (already posted or removed). */
 export const removeApproved = async (id: string): Promise<boolean> =>
   (await redis.hDel(APPROVED_KEY, [id])) === 1;
+
+/** Empty both lists (a full reset of daily challenges). */
+export const clearSubmissions = async (): Promise<void> => {
+  await redis.del(PENDING_KEY, APPROVED_KEY);
+};

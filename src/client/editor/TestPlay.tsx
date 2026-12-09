@@ -3,6 +3,10 @@ import type { CourseDefinition } from '../../shared/types/course';
 import type { ShotRecord } from '../../shared/api';
 import { scoreLabel } from '../../shared/course/rules';
 import { GameCanvas } from '../components/GameCanvas';
+import {
+  ReviewDecisionForm,
+  type ReviewVerdict,
+} from '../components/ReviewDecisionForm';
 import { PhysicsLoading } from '../components/PhysicsLoading';
 import { RoundTimer } from '../components/RoundTimer';
 import { ZoomControls } from '../components/ZoomControls';
@@ -25,6 +29,13 @@ type TestPlayProps = {
   onPublish?: (() => void) | undefined;
   /** Set when a moderator tries someone else's course. */
   review?: { author: string; creatorStrokes: number };
+  /** A course waiting for review: decide when the round ends. */
+  decision?: ReviewDecision;
+};
+
+export type ReviewDecision = {
+  busy: boolean;
+  onDecide: (verdict: ReviewVerdict, remarks: string) => void;
 };
 
 const chip =
@@ -40,6 +51,7 @@ export const TestPlay = ({
   onVerified,
   onPublish,
   review,
+  decision,
 }: TestPlayProps) => {
   const session = useMemo(() => new GameSession(course), [course]);
   const [zoom] = useState(() => new ZoomController());
@@ -67,17 +79,26 @@ export const TestPlay = ({
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div
-          className={`${chip} flex min-w-0 items-stretch gap-2 px-2.5 py-1.5 sm:gap-3 sm:px-3 desktop:gap-4 desktop:px-5 desktop:py-2.5`}
+          className={`${chip} flex min-w-0 items-stretch ${
+            review
+              ? 'gap-5 px-5 py-1.5 sm:gap-7 sm:px-6 desktop:gap-9 desktop:px-8 desktop:py-2.5'
+              : 'gap-2 px-2.5 py-1.5 sm:gap-3 sm:px-3 desktop:gap-4 desktop:px-5 desktop:py-2.5'
+          }`}
         >
-          <div className="min-w-0">
-            <p className="truncate text-[10px] font-bold tracking-wide text-amber-600 uppercase sm:tracking-widest">
-              {review ? 'Review' : 'Test'} · Par {course.par}
-            </p>
-            <p className="max-w-[9rem] truncate text-sm sm:max-w-[16rem] desktop:text-lg font-extrabold text-slate-800">
-              {course.name}
-            </p>
-          </div>
-          <div className="w-px bg-slate-200" />
+          {/* Reviewers already know which course: just the numbers. */}
+          {review ? null : (
+            <>
+              <div className="min-w-0">
+                <p className="truncate text-[10px] font-bold tracking-wide text-amber-600 uppercase sm:tracking-widest">
+                  Test · Par {course.par}
+                </p>
+                <p className="max-w-[9rem] truncate text-sm sm:max-w-[16rem] desktop:text-lg font-extrabold text-slate-800">
+                  {course.name}
+                </p>
+              </div>
+              <div className="w-px bg-slate-200" />
+            </>
+          )}
           <div className="text-center">
             <p className="text-[10px] font-bold tracking-widest text-slate-500 uppercase">
               Strokes
@@ -146,14 +167,24 @@ export const TestPlay = ({
                 ? scoreLabel(result.strokes, result.par)
                 : 'Not sunk yet'}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              {review
-                ? `${result.holed ? `You sank it in ${result.strokes}. ` : ''}u/${review.author} did it in ${review.creatorStrokes}.`
-                : result.holed
+            {review ? null : (
+              <p className="mt-2 text-sm text-slate-600">
+                {result.holed
                   ? `You sank it in ${result.strokes}. Players will know it can be done.`
                   : 'A course has to be beaten by its creator before it can be published.'}
-            </p>
+              </p>
+            )}
             <div className="mt-5 flex flex-col gap-2">
+              {decision && review ? (
+                <div className="mb-2">
+                  <ReviewDecisionForm
+                    author={review.author}
+                    busy={decision.busy}
+                    verdicts={['approve', 'reject']}
+                    onDecide={decision.onDecide}
+                  />
+                </div>
+              ) : null}
               {canPublish ? (
                 <button
                   type="button"
@@ -166,10 +197,10 @@ export const TestPlay = ({
               ) : null}
               <button
                 type="button"
-                autoFocus={!canPublish}
+                autoFocus={!canPublish && !decision}
                 onClick={onExit}
                 className={
-                  canPublish
+                  canPublish || decision
                     ? 'w-full rounded-full bg-slate-100 py-2.5 font-bold text-slate-700 hover:bg-slate-200'
                     : 'w-full rounded-full bg-orange-500 py-3 font-extrabold text-white shadow-[0_4px_0_#c2410c] hover:bg-orange-400'
                 }

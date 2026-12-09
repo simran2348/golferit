@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { context } from '@devvit/web/server';
 import {
-  REJECT_REASON_MAX_LENGTH,
+  REVIEW_REMARKS_MAX_LENGTH,
   type ErrorCode,
   type ErrorResponse,
   type ReviewDecisionRequest,
@@ -73,7 +73,7 @@ const parseDecision = (
     'reason' in body && typeof body.reason === 'string'
       ? body.reason.trim()
       : '';
-  if (reason.length > REJECT_REASON_MAX_LENGTH) return null;
+  if (reason.length > REVIEW_REMARKS_MAX_LENGTH) return null;
   return { id: body.id, action, reason };
 };
 
@@ -102,7 +102,7 @@ review.post('/decision', async (c) => {
         return fail(c, 'not_found', 'Someone already reviewed that course');
       }
       notified = await (action === 'approve'
-        ? notifyApproved(course)
+        ? notifyApproved(course, reason)
         : notifyRejected(course, reason));
     }
     console.log(`Review: ${action} ${id} by ${context.userId}`);

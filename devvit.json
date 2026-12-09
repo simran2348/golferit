@@ -49,6 +49,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/daily-resume"
+      },
+      {
+        "label": "Reset daily challenges",
+        "description": "Start Golferit dailies over at #1: empties the review list and approved queue, and stops automatic posts until the next daily is posted",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/daily-reset"
       }
     ]
   },

@@ -22,9 +22,11 @@ scheduler.post('/daily-challenge', async (c) => {
       console.log(`[${task.name}] daily ${dateKey}: skipped (paused)`);
       return c.json({}, 200);
     }
-    const { postId, created } = await ensureDailyPost(dateKey);
+    const result = await ensureDailyPost(dateKey);
     console.log(
-      `[${task.name}] daily ${dateKey}: ${created ? 'created' : 'exists'} ${postId}`
+      result.status === 'noCourse'
+        ? `[${task.name}] daily ${dateKey}: skipped (no approved course)`
+        : `[${task.name}] daily ${dateKey}: ${result.status} ${result.postId}`
     );
   } catch (error) {
     console.error(`[${task.name}] failed to create daily ${dateKey}:`, error);

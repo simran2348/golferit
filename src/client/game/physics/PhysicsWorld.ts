@@ -4,7 +4,7 @@ import {
   RigidBodyDesc,
   World,
   type RigidBody,
-} from '@dimforge/rapier3d-compat';
+} from '@dimforge/rapier3d';
 import { Euler, Quaternion, Vector3 } from 'three';
 import type {
   CourseDefinition,

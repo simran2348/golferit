@@ -1,17 +1,13 @@
 import { context } from '@devvit/web/server';
 import type { CourseDefinition } from '../../shared/types/course';
-import {
-  courseForPost,
-  parsePostData,
-  type GolferitPostData,
-} from '../../shared/daily';
+import { playablePost, type GolferitPostData } from '../../shared/daily';
 
 /**
- * Post metadata set by this app at post creation (`postData`), read from the
- * trusted request context. Older posts without it play the default course.
+ * This post's data and course, from the `postData` the app set at creation
+ * (read from the trusted request context). Null for posts with nothing to
+ * play: ones made on the removed built-in holes.
  */
-export const getPostData = (): GolferitPostData =>
-  parsePostData(context.postData);
-
-export const getCourseForCurrentPost = (): CourseDefinition =>
-  courseForPost(getPostData());
+export const getCurrentPost = (): {
+  post: GolferitPostData;
+  course: CourseDefinition;
+} | null => playablePost(context.postData);

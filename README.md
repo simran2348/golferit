@@ -2,7 +2,7 @@
 
 A 3D mini golf game that runs inside a Reddit post, built on [Devvit Web](https://developers.reddit.com/).
 
-Every day a new **Daily Challenge** post appears with a built-in hole or a player's course the moderators approved. Players putt across a colorful low-poly course on a floating island, try to sink the ball in as few strokes and as little time as possible, compete on that post's leaderboard, and keep a daily streak going.
+Every day a new **Daily Challenge** post appears with a player's course the moderators approved. Players putt across a colorful low-poly course on a floating island, try to sink the ball in as few strokes and as little time as possible, compete on that post's leaderboard, and keep a daily streak going.
 
 ## How to play
 
@@ -24,9 +24,9 @@ Every day a new **Daily Challenge** post appears with a built-in hole or a playe
 
 ## Features
 
-- Ten built-in holes, easiest first: **Bumper Lane**, **Sandy Shore**, **Plank Crossing**, **Speedway**, **Corner Pocket**, **Tunnel Run**, **Spin Cycle**, **Warp Garden**, **Windmill Way**, **Grand Tour**. Each is drawn as an editor design, so a player could build every one of them.
+- Every course is built by a player in the editor: community courses, and daily challenges the moderators approve
 - Three.js low-poly look: floating islands, wooden walls, water, soft shadows, a fixed isometric camera with button zoom
-- Daily challenge post at 00:00 UTC once a moderator starts it, rotating through the holes and approved player courses, plus daily streaks
+- Daily challenge post at 00:00 UTC once a moderator starts it, using the next approved player course, plus daily streaks
 - Rapier physics with a fixed 120 Hz step (the same result on every device's frame rate)
 - Works with mouse and touch; fills the whole view from 360 px phones to desktop fullscreen, with larger controls and a two-column editor toolbox on wide screens
 - Server-timed and server-validated scores, personal bests, and a leaderboard per post (Devvit Redis)
@@ -57,9 +57,9 @@ Community courses don't count toward streaks. Moderators remove them like any ot
 ### Player courses as daily challenges
 
 1. **Submit:** choosing **Daily challenge** runs the same checks, then puts the course on the review list instead of posting it. The moderators get a modmail. Each player can have one course waiting at a time.
-2. **Review:** moderators with the "posts" permission see **Review courses** on every Golferit post. They can play each course, then approve or reject it (with an optional reason). The creator gets a Reddit message either way. The server checks moderator status on every decision.
+2. **Review:** moderators with the "posts" permission see **Review courses** on every Golferit post. Courses show one at a time in a carousel (3D picture, name, creator, par, the creator's strokes) with **Accept**, **Test** and **Reject**. Test plays it in the real game; when the round ends, a popup offers Accept or Reject with optional remarks. The creator gets a modmail from the subreddit either way, including the remarks (the deciding moderator stays anonymous). The server checks moderator status on every decision.
 3. **Queue:** approved courses are posted first approved, first posted. Moderators can still remove one from the queue.
-4. **Its turn:** while the queue has courses, dailies alternate between a player's course and a built-in hole. When it's empty, every daily is built-in. Built-in dailies have their own count (`dailyBuiltInCount`), so alternating never skips a hole.
+4. **Its turn:** each daily takes the next course in the queue, and it leaves the queue once posted. Each course is used once. When the queue is empty, no daily is posted that day: the schedule skips it and the next approved course becomes the next number. There are no built-in holes any more.
 
 On their own daily, creators aren't ranked, because they've already practised the course. Finishing it still counts for their streak.
 
@@ -85,6 +85,7 @@ Installing the app posts nothing. Daily challenges start when a moderator uses *
 
 - **Post today's daily challenge**: the first time, posts daily #1 and starts the daily schedule. After that it's a fallback if the scheduled task hasn't run yet (it never posts twice for one day).
 - **Pause daily challenges** / **Resume daily challenges**: stop or restart the automatic daily post. Resume also starts the schedule if nobody has yet (first post at the next 00:00 UTC). While paused, **Post today's daily challenge** still works for a one-off. Numbering carries on where it stopped: pause after #3 and the next daily is #4.
+- **Reset daily challenges**: start over at #1. Empties the review list and the approved queue, allows today's daily to be posted again, and turns the automatic post off until the next **Post today's daily challenge**. Daily posts already made stay up and playable.
 
 ## Commands
 
@@ -113,14 +114,13 @@ Source files import without extensions (`./geometry`). `tools/test-resolve.mjs` 
 | Module                               | What's covered                                                     |
 | ------------------------------------ | ------------------------------------------------------------------ |
 | `shared/scoring.ts`                  | Score packing round-trip, strokes beat time, time clamp, duration  |
-| `shared/daily.ts`                    | UTC date keys, course rotation and turns, post data, own dailies   |
+| `shared/daily.ts`                    | UTC date keys, post data, own dailies, streak rules                |
 | `shared/course/rules.ts`             | Cup capture, bridges, water, out of bounds, stroke limit, labels   |
 | `shared/course/geometry.ts`          | Point in polygon, area, bounds, offsets, wall segments             |
 | `shared/course/obstacles.ts`         | Moving-obstacle timing, ramp height, sand, boost pads, teleporters |
 | `shared/editor/design.ts`            | Grid helpers, immutability, starter design, `parseDesign` rejects  |
 | `shared/editor/buildCourse.ts`       | Every item builds; bridges join; each invalid design has its error |
 | `server/services/roundValidation.ts` | Request parsing, round plausibility checks                         |
-| `shared/courses`                     | Ten in rotation, retired holes still resolve, tee/cup/par sanity   |
 
 Only pure logic is unit tested. Rendering (Three.js), physics (Rapier), Redis and Devvit APIs are checked by playtesting with `npm run dev`.
 
@@ -130,10 +130,9 @@ Only pure logic is unit tested. Rendering (Three.js), physics (Rapier), Redis an
 src/
   shared/          Code used by both client and server
     types/         Course data model (plain JSON-serializable data)
-    courses/       The built-in holes (designs.ts), the catalog, retired/ old holes
     constants/     Dimensions and rules
     course/        Geometry, game rules, moving-obstacle timing
-    daily.ts       Daily rotation, post data, date helpers
+    daily.ts       Daily post data, date helpers
     editor/        Editor design model and design → course builder
     scoring.ts     Score packing (strokes + time) and time formatting
     api.ts         Request/response types
@@ -163,15 +162,15 @@ src/
 
 **Moving obstacles depend only on time.** The windmill's blade angle is `windmillBladeAngle(obstacle, t)` and a slider's position is `sliderOffset(obstacle, t)`. The visual mesh and its physics collider evaluate the same function, so they stay in sync.
 
-**Each post knows its hole.** When the app creates a post it attaches `postData` (`{ kind, courseId, date, number }`, plus the whole design for a player's course). Client and server both read it from Devvit's context, so the splash shows the challenge instantly and the server validates scores against the right course. Posts without `postData` (created before daily challenges) play Meadow Mill.
+**Each post knows its hole.** When the app creates a post it attaches `postData`: the whole player-made design, plus `{ date, number }` for a daily. Client and server both read it from Devvit's context, so the splash shows the challenge instantly and the server validates scores against the right course.
 
 **The ramp is retired.** The editor no longer offers it, saved drafts lose theirs when resumed, and new courses can't include one (`RETIRED_ITEMS`). The engine still supports it so posts already published with ramps play exactly as before.
 
-**Retired holes stay resolvable.** The first four holes (Meadow Mill, Bridge Bay, Slider Alley, Tunnel Twist) and the two that used ramps (Ramp Rally and the original Grand Tour) are out of the rotation, but `getCourseById` still finds them, so posts created on them keep opening the hole their scores were set on.
+**The built-in holes are gone.** Every post now carries its own player-made course. Posts made on the old built-in holes (and posts from before post data) have nothing to play: the splash and game say "This course is no longer available", and the server refuses rounds on them.
 
 **Editor designs build real courses.** A design is a tile string plus a list of items. `buildCourseFromDesign` traces the track's edges into the wall outline, turns water regions into ponds set slightly in from the walls, sizes each slider to its corridor, and adds scenery. It's pure and shared, so the client previews with it and the server can re-run it before anything is published.
 
-**Dailies count up, not by date.** Each subreddit keeps a counter of posted dailies (`dailyCount`), and the nth built-in daily plays the nth hole of the rotation. Each daily also records the date of the one before it (`dailyPrev:<date>`), which is what streaks check, so paused days neither skip numbers nor break streaks. Subreddits from before the counter carry on from their old date-based number. The scheduler and the moderator menu both go through one function that creates at most one post per day.
+**Dailies count up, not by date.** Each subreddit keeps a counter of posted dailies (`dailyCount`). Each daily also records the date of the one before it (`dailyPrev:<date>`), which is what streaks check, so paused days neither skip numbers nor break streaks. Subreddits from before the counter carry on from their old date-based number. The scheduler and the moderator menu both go through one function that creates at most one post per day.
 
 **Fast first load.** Rapier's WebAssembly is about 1.65 MB gzipped, so it's loaded in its own chunk after the course is already on screen. The game shell is about 157 KB gzipped, and the feed splash never loads Rapier. It loads Three.js after it's on screen, renders the course once into a still picture and frees the WebGL context, so a feed of posts never holds many.
 

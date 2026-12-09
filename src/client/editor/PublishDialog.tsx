@@ -81,8 +81,8 @@ export const PublishDialog = ({
           <>
             <p className="mt-2 text-sm text-slate-600">
               The moderators will play your course and decide. You&apos;ll get a
-              Reddit message either way. If it&apos;s approved, it joins the
-              queue and is posted when its turn comes.
+              modmail either way. If it&apos;s approved, it joins the queue and
+              is posted when its turn comes.
             </p>
             <button
               type="button"

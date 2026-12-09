@@ -10,7 +10,7 @@ import type {
 } from '../../shared/api';
 import { isOwnDaily, utcDateKey } from '../../shared/daily';
 import { scoreComment } from '../../shared/scoreComment';
-import { getCourseForCurrentPost, getPostData } from '../services/courses';
+import { getCurrentPost } from '../services/courses';
 import {
   getLeaderboard,
   getPersonalBest,
@@ -40,6 +40,9 @@ const STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 500> = {
   server: 500,
 };
 
+/** For posts made on the removed built-in holes. */
+const UNAVAILABLE = 'This course is no longer available';
+
 const fail = (c: Context, code: ErrorCode, message: string) =>
   c.json<ErrorResponse>({ status: 'error', code, message }, STATUS[code]);
 
@@ -64,7 +67,7 @@ api.get('/init', async (c) => {
       type: 'init',
       postId,
       username: username ?? null,
-      post: getPostData(),
+      post: getCurrentPost()?.post ?? null,
       best,
       streak,
     });
@@ -90,6 +93,7 @@ api.post('/round/start', async (c) => {
   const { postId, userId } = context;
   if (!postId) return fail(c, 'invalid', 'postId missing from context');
   if (!userId) return fail(c, 'unauthenticated', 'Log in to save scores');
+  if (!getCurrentPost()) return fail(c, 'not_found', UNAVAILABLE);
   try {
     const round = await startRound(postId, userId);
     return c.json<StartRoundResponse>({
@@ -117,6 +121,8 @@ api.post('/round/submit', async (c) => {
   }
   const request = parseSubmitRequest(body);
   if (!request) return fail(c, 'invalid', 'Malformed round submission');
+  const current = getCurrentPost();
+  if (!current) return fail(c, 'not_found', UNAVAILABLE);
 
   try {
     const round = await consumeRound(postId, userId, request.roundId);
@@ -124,7 +130,7 @@ api.post('/round/submit', async (c) => {
 
     const result = validateRound(
       request,
-      getCourseForCurrentPost(),
+      current.course,
       receivedAt - round.startedAt
     );
     if (typeof result === 'string') {
@@ -133,7 +139,7 @@ api.post('/round/submit', async (c) => {
     }
 
     const username = (await reddit.getCurrentUsername()) ?? 'unknown';
-    const post = getPostData();
+    const { post } = current;
     const ranked = !isOwnDaily(post, username);
     const isPersonalBest =
       ranked &&
@@ -181,17 +187,15 @@ api.post('/round/comment', async (c) => {
   const { postId, userId } = context;
   if (!postId) return fail(c, 'invalid', 'postId missing from context');
   if (!userId) return fail(c, 'unauthenticated', 'Log in to comment');
+  const current = getCurrentPost();
+  if (!current) return fail(c, 'not_found', UNAVAILABLE);
   try {
     const round = await claimFinishedRound(postId, userId);
     if (!round) return fail(c, 'not_found', 'This score was already shared');
     try {
       await reddit.submitComment({
         id: postId,
-        text: scoreComment(
-          getCourseForCurrentPost(),
-          round.strokes,
-          round.timeMs
-        ),
+        text: scoreComment(current.course, round.strokes, round.timeMs),
         runAs: 'USER',
       });
     } catch (error) {

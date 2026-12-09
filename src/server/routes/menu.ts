@@ -5,6 +5,8 @@ import { utcDateKey } from '../../shared/daily';
 import {
   ensureDailyPost,
   isDailyPaused,
+  isDailyStarted,
+  resetDailies,
   setDailyPaused,
   startDailyPosts,
 } from '../services/posts';
@@ -21,35 +23,67 @@ export const goToPost = (c: Context, postId: string, toast?: string) =>
   );
 
 /**
- * Posts today's challenge. The first use also starts daily challenges in
- * this subreddit (installing the app posts nothing). Afterwards it's a
- * fallback if the scheduled task hasn't run, or a one-off while paused.
+ * Posts today's challenge with the next approved course. The first post also
+ * starts daily challenges in this subreddit (installing the app posts
+ * nothing). Afterwards it's a fallback if the scheduled task hasn't run, or a
+ * one-off while paused.
  */
 menu.post('/daily-post', async (c) => {
   try {
     const today = utcDateKey(new Date());
     // Before posting: the "started" check also looks at today's daily.
-    const firstStart = await startDailyPosts(today);
-    const [{ postId, created }, paused] = await Promise.all([
+    const wasStarted = await isDailyStarted(today);
+    const [result, paused] = await Promise.all([
       ensureDailyPost(today),
       isDailyPaused(),
     ]);
-    const toast = firstStart
+    if (result.status === 'noCourse') {
+      return c.json<UiResponse>(
+        {
+          showToast:
+            'No approved course to post. Approve one in Review courses first.',
+        },
+        200
+      );
+    }
+    if (!wasStarted) await startDailyPosts(today);
+    const toast = !wasStarted
       ? paused
         ? 'Posted. Automatic daily posts are paused; Resume to turn them on.'
         : 'Daily challenges started! A new one posts every day at 00:00 UTC.'
-      : !created
+      : result.status === 'exists'
         ? "Today's challenge already exists"
         : paused
           ? 'Posted. Automatic daily posts are still paused.'
           : undefined;
-    return goToPost(c, postId, toast);
+    return goToPost(c, result.postId, toast);
   } catch (error) {
     console.error(`Error creating daily post: ${error}`);
     return c.json<UiResponse>(
       { showToast: 'Failed to create daily challenge' },
       400
     );
+  }
+});
+
+/**
+ * Start over: next daily is #1, review list and queue emptied, automatic
+ * posts off until the next "Post today's daily challenge".
+ */
+menu.post('/daily-reset', async (c) => {
+  try {
+    await resetDailies(utcDateKey(new Date()));
+    console.log(`Daily challenges reset by ${context.userId}`);
+    return c.json<UiResponse>(
+      {
+        showToast:
+          'Daily challenges reset. The next daily will be #1; approve a course, then post it.',
+      },
+      200
+    );
+  } catch (error) {
+    console.error(`Error resetting daily challenges: ${error}`);
+    return c.json<UiResponse>({ showToast: 'Failed to reset' }, 400);
   }
 });
 

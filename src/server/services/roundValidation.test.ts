@@ -6,7 +6,8 @@ import {
   MIN_ROUND_MS,
   ROUND_TTL_SECONDS,
 } from '../../shared/constants/game.ts';
-import { MEADOW_MILL } from '../../shared/courses/retired/meadowMill.ts';
+import { buildCourseFromDesign } from '../../shared/editor/buildCourse.ts';
+import { createStarterDesign } from '../../shared/editor/design.ts';
 import {
   parseShotLog,
   parseSubmitRequest,
@@ -14,7 +15,9 @@ import {
   validateShotLog,
 } from './roundValidation.ts';
 
-const course = MEADOW_MILL;
+const built = buildCourseFromDesign(createStarterDesign(), 'test');
+if (!built.ok) throw new Error('The starter design must build');
+const course = built.course;
 const fromTee: ShotRecord = {
   t: 1,
   x: course.tee.x,
@@ -27,8 +30,8 @@ const fromTee: ShotRecord = {
 const approach: ShotRecord = {
   ...fromTee,
   t: 4,
-  x: 4.2,
-  z: -2.5,
+  x: (course.tee.x + course.cup.x) / 2,
+  z: (course.tee.z + course.cup.z) / 2,
   dx: 0,
   dz: -1,
   power: 0.3,
@@ -98,7 +101,8 @@ describe('validateRound', () => {
   });
 
   test('rejects a shot taken off the course', () => {
-    const offCourse: ShotRecord = { ...approach, x: 0, z: -3 };
+    // Far to the side of the starter lane, past its walls.
+    const offCourse: ShotRecord = { ...approach, x: approach.x + 6 };
     assert.equal(
       validateRound(round([fromTee, offCourse]), course, 5_000),
       'Shot taken off the course'

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import type { CourseDefinition } from '../../shared/types/course';
-import { formatDuration } from '../../shared/scoring';
 import { postLabel, type GolferitPostData } from '../../shared/daily';
 import type { StreakInfo } from '../../shared/api';
 import type { GameSnapshot } from '../game/logic/GameSession';
@@ -60,12 +59,11 @@ export const Hud = ({
   onOpenPreview,
 }: HudProps) => {
   const status = statusMessage(snapshot);
-  const best = scoreboard.leaderboard?.me ?? null;
   const streak = currentStreak(player, scoreboard);
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 desktop:p-6">
       {/* [course / strokes | time]        [🏆]
-                                  [best, streak][360°] */}
+                                  [streak][360°] */}
       <div className="flex items-start justify-between gap-2">
         <div
           className={`${chip} flex min-w-0 flex-col px-3 py-1.5 sm:flex-row sm:items-center sm:px-4 sm:py-2 desktop:px-5 desktop:py-3`}
@@ -116,12 +114,6 @@ export const Hud = ({
           </button>
           <div className="flex min-w-0 items-start gap-1.5">
             <div className="flex min-w-0 flex-col items-end gap-1.5">
-              {best ? (
-                <span className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-slate-600 shadow backdrop-blur sm:text-xs desktop:px-3.5 desktop:py-1.5 desktop:text-sm">
-                  Best {best.strokes} · {formatDuration(best.timeMs)} · #
-                  {best.rank}
-                </span>
-              ) : null}
               {streak && streak.current > 0 ? (
                 <span
                   className="max-w-full truncate rounded-full bg-orange-500/90 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-white shadow backdrop-blur sm:text-xs desktop:px-3.5 desktop:py-1.5 desktop:text-sm"

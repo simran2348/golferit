@@ -39,25 +39,43 @@ export const notifyModerators = (course: CommunityCourse): Promise<boolean> => {
   );
 };
 
-export const notifyApproved = (course: CourseSubmission): Promise<boolean> =>
-  attempt('approval message', () =>
-    reddit.sendPrivateMessage({
-      to: course.author,
-      subject: 'Your Golferit course was approved!',
-      text: `**${course.design.name.trim()}** will be a daily challenge in r/${context.subredditName}. It's in the queue and will be posted when its turn comes.\n\nYou can play it that day to keep your streak, but your score won't be on its leaderboard.`,
-    })
+/** The moderator's remarks, quoted, if they wrote any. */
+const remarksBlock = (remarks: string) =>
+  remarks ? `\n\nRemarks from the moderators:\n\n${quote(remarks)}` : '';
+
+/**
+ * A modmail conversation from the subreddit to the creator, so they can
+ * reply to the moderators. The moderator who decided stays anonymous.
+ */
+const modmailCreator = (author: string, subject: string, body: string) =>
+  reddit.modMail.createConversation({
+    subredditName: context.subredditName,
+    to: author,
+    subject,
+    body,
+    isAuthorHidden: true,
+  });
+
+export const notifyApproved = (
+  course: CourseSubmission,
+  remarks: string
+): Promise<boolean> =>
+  attempt('approval modmail', () =>
+    modmailCreator(
+      course.author,
+      'Your Golferit course was approved!',
+      `**${course.design.name.trim()}** will be a daily challenge in r/${context.subredditName}. It's in the queue and will be posted when its turn comes.${remarksBlock(remarks)}\n\nYou can play it that day to keep your streak, but your score won't be on its leaderboard.`
+    )
   );
 
 export const notifyRejected = (
   course: CourseSubmission,
-  reason: string
+  remarks: string
 ): Promise<boolean> =>
-  attempt('rejection message', () =>
-    reddit.sendPrivateMessage({
-      to: course.author,
-      subject: 'Your Golferit course was not picked',
-      text: `The moderators of r/${context.subredditName} decided not to use **${course.design.name.trim()}** as a daily challenge.${
-        reason ? `\n\nTheir reason:\n\n${quote(reason)}` : ''
-      }\n\nYou can submit another course, or publish this one as a community course.`,
-    })
+  attempt('rejection modmail', () =>
+    modmailCreator(
+      course.author,
+      'Your Golferit course was not picked',
+      `The moderators of r/${context.subredditName} decided not to use **${course.design.name.trim()}** as a daily challenge.${remarksBlock(remarks)}\n\nYou can submit another course, or publish this one as a community course.`
+    )
   );

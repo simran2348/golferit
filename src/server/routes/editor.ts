@@ -143,10 +143,7 @@ editor.post('/submit-daily', async (c) => {
       creatorStrokes: valid.strokes,
     };
     // Check now, with a generous number, so it can't fail on its day.
-    const asDaily = dailyPostData('2000-01-01', 999_999, {
-      kind: 'community',
-      course,
-    });
+    const asDaily = dailyPostData('2000-01-01', 999_999, course);
     if (!fitsInPost(asDaily)) {
       return fail(c, 'invalid', 'This course is too big. Remove some items.');
     }

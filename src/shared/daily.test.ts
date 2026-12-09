@@ -1,18 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { COURSE_CATALOG, DEFAULT_COURSE } from './courses/index.ts';
 import { createStarterDesign, withTile } from './editor/design.ts';
 import {
   COMMUNITY_COURSE_ID,
-  courseForPost,
-  courseForNumber,
   dailyPostData,
   extendsStreak,
-  isCommunityTurn,
   isOwnDaily,
   isStreakAlive,
   legacyChallengeNumber,
   parsePostData,
+  playablePost,
   postLabel,
   previousDateKey,
   utcDateKey,
@@ -62,29 +59,18 @@ describe('legacyChallengeNumber', () => {
   });
 });
 
-describe('courseForNumber', () => {
-  test('rotates through the whole catalog in order, then repeats', () => {
-    const count = COURSE_CATALOG.length;
-    for (let n = 1; n <= count * 2 + 1; n++) {
-      assert.equal(courseForNumber(n).id, COURSE_CATALOG[(n - 1) % count]?.id);
-    }
-  });
-
-  test('stays inside the catalog for numbers below 1', () => {
-    const last = COURSE_CATALOG[COURSE_CATALOG.length - 1];
-    assert.equal(courseForNumber(0).id, last?.id);
-  });
-});
-
 describe('dailyPostData', () => {
-  test('number and rotation place are separate, and not the date', () => {
-    const data = dailyPostData('2026-12-25', 7, {
-      kind: 'builtIn',
-      builtInNumber: 4,
-    });
+  test('carries the approved course; the number is not the date', () => {
+    const course = {
+      design: createStarterDesign(),
+      author: 'green_putter',
+      creatorStrokes: 2,
+    };
+    const data = dailyPostData('2026-12-25', 7, course);
     assert.equal(data.number, 7);
     assert.equal(data.date, '2026-12-25');
-    assert.equal(data.courseId, courseForNumber(4).id);
+    assert.equal(data.courseId, COMMUNITY_COURSE_ID);
+    assert.deepEqual(data.community, course);
   });
 });
 
@@ -133,40 +119,45 @@ describe('streaks across paused days', () => {
 });
 
 describe('parsePostData', () => {
-  const courseId = COURSE_CATALOG[1]?.id ?? DEFAULT_COURSE.id;
-  const fallback = { kind: 'practice', courseId: DEFAULT_COURSE.id };
+  const community = {
+    design: createStarterDesign(),
+    author: 'green_putter',
+    creatorStrokes: 2,
+  };
+  const daily = {
+    kind: 'daily',
+    courseId: COMMUNITY_COURSE_ID,
+    date: '2026-11-20',
+    number: 3,
+    community,
+  };
 
-  test('accepts valid daily data', () => {
-    const daily = { kind: 'daily', courseId, date: '2026-11-20', number: 3 };
+  test('accepts a valid daily and drops unknown extra fields', () => {
     assert.deepEqual(parsePostData(daily), daily);
+    assert.deepEqual(parsePostData({ ...daily, x: 1 }), daily);
   });
 
-  test('accepts valid practice data', () => {
-    assert.deepEqual(parsePostData({ kind: 'practice', courseId }), {
-      kind: 'practice',
-      courseId,
-    });
-  });
-
-  test('drops unknown extra fields', () => {
-    assert.deepEqual(parsePostData({ kind: 'practice', courseId, x: 1 }), {
-      kind: 'practice',
-      courseId,
-    });
-  });
-
-  test('daily data with a bad date or number becomes practice on that course', () => {
+  test('daily data with a bad date or number has nothing to play', () => {
     const broken: unknown[] = [
-      { kind: 'daily', courseId, number: 3 },
-      { kind: 'daily', courseId, date: '20-11-2026', number: 3 },
-      { kind: 'daily', courseId, date: '2026-11-20', number: '3' },
+      { ...daily, date: undefined },
+      { ...daily, date: '20-11-2026' },
+      { ...daily, number: '3' },
     ];
-    for (const value of broken) {
-      assert.deepEqual(parsePostData(value), { kind: 'practice', courseId });
+    for (const value of broken) assert.equal(parsePostData(value), null);
+  });
+
+  test('posts on the removed built-in holes have nothing to play', () => {
+    const old: unknown[] = [
+      { kind: 'daily', courseId: 'meadow-mill', date: '2026-11-20', number: 3 },
+      { kind: 'practice', courseId: 'bumper-lane' },
+    ];
+    for (const value of old) {
+      assert.equal(parsePostData(value), null);
+      assert.equal(playablePost(value), null);
     }
   });
 
-  test('junk falls back to practice on the default course', () => {
+  test('junk has nothing to play', () => {
     const junk: unknown[] = [
       null,
       undefined,
@@ -176,31 +167,28 @@ describe('parsePostData', () => {
       {},
       { kind: 'daily' },
       { courseId: 7 },
-      { kind: 'practice', courseId: 'no-such-course' },
     ];
-    for (const value of junk) {
-      assert.deepEqual(parsePostData(value), fallback);
-    }
+    for (const value of junk) assert.equal(parsePostData(value), null);
+  });
+
+  test('a playable post comes with its built course', () => {
+    const playable = playablePost(daily);
+    assert.equal(playable?.course.name, community.design.name);
+    assert.equal(playable?.post.kind, 'daily');
   });
 });
 
 describe('postLabel', () => {
   test('labels daily posts with their number', () => {
     assert.equal(
-      postLabel({
-        kind: 'daily',
-        courseId: DEFAULT_COURSE.id,
-        date: EPOCH,
-        number: 1,
-      }),
+      postLabel(
+        dailyPostData(EPOCH, 1, {
+          design: createStarterDesign(),
+          author: 'green_putter',
+          creatorStrokes: 2,
+        })
+      ),
       'Daily Challenge #1'
-    );
-  });
-
-  test('leaves old practice posts unlabelled', () => {
-    assert.equal(
-      postLabel({ kind: 'practice', courseId: DEFAULT_COURSE.id }),
-      null
     );
   });
 });
@@ -211,19 +199,19 @@ describe('community dailies', () => {
     author: 'green_putter',
     creatorStrokes: 2,
   };
-  const daily = dailyPostData('2026-12-05', 12, { kind: 'community', course });
+  const daily = dailyPostData('2026-12-05', 12, course);
 
   test('round-trip through JSON and play the player course', () => {
-    const parsed = parsePostData(JSON.parse(JSON.stringify(daily)));
-    assert.deepEqual(parsed, daily);
-    assert.equal(courseForPost(parsed).name, course.design.name);
-    assert.equal(postLabel(parsed), 'Daily Challenge #12');
+    const playable = playablePost(JSON.parse(JSON.stringify(daily)));
+    assert.deepEqual(playable?.post, daily);
+    assert.equal(playable?.course.name, course.design.name);
+    assert.equal(postLabel(daily), 'Daily Challenge #12');
   });
 
-  test('a broken player course falls back to the default course', () => {
-    assert.deepEqual(
+  test('a broken player course has nothing to play', () => {
+    assert.equal(
       parsePostData({ ...daily, community: { ...course, author: '' } }),
-      { kind: 'practice', courseId: DEFAULT_COURSE.id }
+      null
     );
   });
 
@@ -235,17 +223,6 @@ describe('community dailies', () => {
       isOwnDaily({ kind: 'community', ...course }, 'green_putter'),
       false
     );
-    const builtIn = dailyPostData('2026-12-05', 12, {
-      kind: 'builtIn',
-      builtInNumber: 12,
-    });
-    assert.equal(isOwnDaily(builtIn, 'green_putter'), false);
-  });
-
-  test('take turns with built-in holes while any are queued', () => {
-    assert.equal(isCommunityTurn(false, 1), true);
-    assert.equal(isCommunityTurn(true, 3), false);
-    assert.equal(isCommunityTurn(false, 0), false);
   });
 });
 
@@ -266,18 +243,20 @@ describe('community posts', () => {
   });
 
   test('builds its course from the design', () => {
-    const course = courseForPost(parsePostData(community));
-    assert.equal(course.id, COMMUNITY_COURSE_ID);
-    assert.equal(course.name, design.name);
-    assert.equal(course.par, design.par);
+    const course = playablePost(community)?.course;
+    assert.equal(course?.id, COMMUNITY_COURSE_ID);
+    assert.equal(course?.name, design.name);
+    assert.equal(course?.par, design.par);
   });
 
   test('labels the post with its author', () => {
-    assert.equal(postLabel(parsePostData(community)), 'Community Course');
+    assert.equal(
+      postLabel({ kind: 'community', design, author: 'a', creatorStrokes: 2 }),
+      'Community Course'
+    );
   });
 
-  test('bad community data falls back to the default course', () => {
-    const fallback = { kind: 'practice', courseId: DEFAULT_COURSE.id };
+  test('bad community data has nothing to play', () => {
     const bad: unknown[] = [
       { ...community, design: { ...design, tiles: 'x' } },
       // Parses, but no longer builds into a playable course.
@@ -290,6 +269,6 @@ describe('community posts', () => {
       { ...community, creatorStrokes: 2.5 },
       { kind: 'community' },
     ];
-    for (const value of bad) assert.deepEqual(parsePostData(value), fallback);
+    for (const value of bad) assert.equal(parsePostData(value), null);
   });
 });
