@@ -8,7 +8,7 @@ import {
 } from 'three';
 
 /** Sun from the front-right of the camera so shadows fall behind objects. */
-const SUN_DIRECTION = new Vector3(0.55, 1, 0.35).normalize();
+export const SUN_DIRECTION = new Vector3(0.55, 1, 0.35).normalize();
 
 export const createLighting = (
   shadowBounds: Box3,

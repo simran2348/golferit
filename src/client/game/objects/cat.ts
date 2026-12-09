@@ -246,6 +246,16 @@ const TROT = 0.75;
 const CREEP = 0.22;
 const GALLOP = 1.6;
 const POUNCE_TIME = 0.42;
+/**
+ * The cat's footprint for yarn collisions, in islet units: a capsule along
+ * its spine from the rump to the chin, wide enough for the legs, plus the
+ * yarn's own radius. The yarn is never allowed inside it.
+ */
+const BODY_REAR = -0.15;
+const BODY_FRONT = 0.2;
+const BODY_REACH = 0.22;
+/** Yarn this far from the cat's centre is right under its chin. */
+const NOSE_TO_YARN = 0.45;
 /** Yarn slows by this factor each second, and stops below YARN_REST. */
 const YARN_FRICTION = 1.1;
 const YARN_REST = 0.04;
@@ -446,8 +456,8 @@ export const createCat = (
         drive(me.heading, 0, dt);
         if (stateTime > stateLength) {
           if (yarnMoving()) enter('chase', 8);
-          else if (distance < 0.3) {
-            // Right on top of it: a quick swat from where it sits.
+          else if (distance < NOSE_TO_YARN + 0.1) {
+            // Right in front of it: a quick swat from where it sits.
             bat(random(1.6, 2.6));
             enter('chase', 8);
           } else enter('stalk', random(5, 8));
@@ -455,18 +465,23 @@ export const createCat = (
         break;
       case 'stalk': {
         // Trot up, creep the last stretch, then crouch facing it.
-        drive(steerTowards(ball), distance < 0.75 ? CREEP : TROT, dt);
-        if (distance < 0.6 && distance > 0.25 && facing < 0.35) {
+        drive(steerTowards(ball), distance < 0.95 ? CREEP : TROT, dt);
+        if (
+          distance < 0.85 &&
+          distance > NOSE_TO_YARN + 0.05 &&
+          facing < 0.35
+        ) {
           enter('crouch', random(0.5, 1.1));
-        } else if (distance <= 0.25) enter('watch', random(0.2, 0.5));
-        else if (yarnMoving()) enter('chase', 8);
+        } else if (distance <= NOSE_TO_YARN + 0.05) {
+          enter('watch', random(0.2, 0.5));
+        } else if (yarnMoving()) enter('chase', 8);
         else if (stateTime > stateLength) enter('watch', random(1, 2));
         break;
       }
       case 'chase':
-        drive(steerTowards(ball), distance > 0.5 ? GALLOP : CREEP, dt);
-        if (!yarnMoving() && distance < 0.75) {
-          if (distance > 0.25 && facing < 0.5)
+        drive(steerTowards(ball), distance > 0.7 ? GALLOP : CREEP, dt);
+        if (!yarnMoving() && distance < 0.95) {
+          if (distance > NOSE_TO_YARN + 0.05 && facing < 0.5)
             enter('crouch', random(0.4, 0.9));
           else enter('watch', random(0.2, 0.6));
         } else if (stateTime > stateLength) enter('watch', random(1, 2));
@@ -479,7 +494,8 @@ export const createCat = (
         );
         if (stateTime > stateLength) {
           pounceFrom = { x: me.x, z: me.z };
-          pounceDistance = clamp(distance - 0.08, 0.2, 0.75);
+          // Land with the yarn just under the chin, not under the belly.
+          pounceDistance = clamp(distance - NOSE_TO_YARN, 0.1, 0.6);
           enter('pounce', POUNCE_TIME);
         }
         break;
@@ -490,7 +506,7 @@ export const createCat = (
         me.z = pounceFrom.z + Math.sin(me.heading) * pounceDistance * u;
         keepOnRing(me, 0);
         if (u >= 1) {
-          if (toYarn().distance < 0.38) bat(random(2, 3.2));
+          if (toYarn().distance < NOSE_TO_YARN + 0.12) bat(random(2, 3.2));
           me.speed = 0.3;
           if (random() < 0.15) enter('groom', random(2, 3.2));
           else enter('watch', random(0.2, 0.6));
@@ -500,14 +516,51 @@ export const createCat = (
     }
   };
 
+  /**
+   * Keep the yarn out of the cat. Walking into it shoves it along (a dribble
+   * when galloping); if it's pinned against the tree or the edge, the cat is
+   * the one that gives way.
+   */
+  const separateFromCat = () => {
+    const fx = Math.cos(me.heading);
+    const fz = Math.sin(me.heading);
+    const along = clamp(
+      (ball.x - me.x) * fx + (ball.z - me.z) * fz,
+      BODY_REAR,
+      BODY_FRONT
+    );
+    const spineX = me.x + fx * along;
+    const spineZ = me.z + fz * along;
+    let dx = ball.x - spineX;
+    let dz = ball.z - spineZ;
+    let gap = Math.hypot(dx, dz);
+    if (gap >= BODY_REACH) return;
+    if (gap < 1e-6) {
+      dx = fx;
+      dz = fz;
+      gap = 1;
+    }
+    const nx = dx / gap;
+    const nz = dz / gap;
+    const wantedX = spineX + nx * BODY_REACH;
+    const wantedZ = spineZ + nz * BODY_REACH;
+    ball.x = wantedX;
+    ball.z = wantedZ;
+    keepOnRing(ball, 0.02);
+    // Pinned: move the cat back by whatever the yarn couldn't.
+    me.x -= wantedX - ball.x;
+    me.z -= wantedZ - ball.z;
+    // Bounce off the moving cat (relative velocity along the contact normal).
+    const closing =
+      (ball.vx - fx * me.speed) * nx + (ball.vz - fz * me.speed) * nz;
+    if (closing < 0) {
+      ball.vx -= 1.5 * closing * nx;
+      ball.vz -= 1.5 * closing * nz;
+    }
+  };
+
   /** Yarn rolls, slows, and bounces off the tree and the islet's edge. */
   const rollYarn = (dt: number) => {
-    // Trotting into it nudges it along.
-    const { distance } = toYarn();
-    if (state !== 'pounce' && me.speed > 0.3 && distance < 0.28) {
-      ball.vx += Math.cos(me.heading) * me.speed * 0.6;
-      ball.vz += Math.sin(me.heading) * me.speed * 0.6;
-    }
     ball.x += ball.vx * dt;
     ball.z += ball.vz * dt;
     const normal = keepOnRing(ball, 0.02);
@@ -516,6 +569,7 @@ export const createCat = (
       ball.vx -= 1.7 * along * normal.x;
       ball.vz -= 1.7 * along * normal.z;
     }
+    separateFromCat();
     const slow = Math.exp(-YARN_FRICTION * dt);
     ball.vx *= slow;
     ball.vz *= slow;

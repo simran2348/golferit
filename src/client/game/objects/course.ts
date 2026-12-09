@@ -63,16 +63,8 @@ export const createCourseScene = (
     .getCenter(new Vector3());
   const shadowBounds = new Box3().setFromObject(root);
 
-  // Added after the shadow bounds: they fly far out and cast no shadows.
-  const flock = birds
-    ? createBirds(
-        framingCenter,
-        new Box3()
-          .setFromPoints(framingPoints)
-          .getSize(new Vector3())
-          .length() / 2
-      )
-    : null;
+  // Added after the shadow bounds: they fly high above it.
+  const flock = birds ? createBirds(terrain.islandOutline) : null;
   if (flock) root.add(flock.group);
 
   return {

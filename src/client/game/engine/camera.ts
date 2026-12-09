@@ -5,7 +5,7 @@ import { OrthographicCamera, Vector2, Vector3 } from 'three';
  * elevated ~40°. An orthographic camera keeps proportions identical across the
  * course, which reads clearly on small screens and suits a low-poly style.
  */
-const VIEW_DIRECTION = new Vector3(-1, 1.25, 1).normalize();
+export const VIEW_DIRECTION = new Vector3(-1, 1.25, 1).normalize();
 const CAMERA_DISTANCE = 60;
 const FIT_PADDING = 1.08;
 /** Exponential smoothing rates (per second) for zoom and follow. */
