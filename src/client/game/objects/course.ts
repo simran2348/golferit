@@ -1,6 +1,6 @@
 import { Box3, Group, Vector3, type Mesh } from 'three';
 import type { CourseDefinition } from '../../../shared/types/course';
-import type { Updatable } from '../engine/types';
+import type { Fadeable, Updatable } from '../engine/types';
 import { createBall, createTee } from './ball';
 import { createBridges } from './bridges';
 import { createCup } from './cup';
@@ -17,6 +17,8 @@ export type CourseScene = {
   root: Group;
   ball: Mesh;
   updatables: Updatable[];
+  /** Windmills and tunnels: see-through while the ball is inside. */
+  fadeables: Fadeable[];
   /** What the camera should keep in frame: the main island and its props. */
   framingPoints: Vector3[];
   framingCenter: Vector3;
@@ -63,6 +65,7 @@ export const createCourseScene = (
     root,
     ball,
     updatables: [cup.updatable, ...obstacles.updatables, ...scenery.updatables],
+    fadeables: obstacles.fadeables,
     framingPoints,
     framingCenter,
     shadowBounds,

@@ -18,7 +18,7 @@ import { disposeObject3D, disposeRenderer } from './dispose';
 import { createEnvironment } from './environment';
 import { createLighting } from './lighting';
 import { createRenderer, isCoarsePointer } from './renderer';
-import type { Updatable } from './types';
+import type { Fadeable, Updatable } from './types';
 import type { ZoomController } from './ZoomController';
 
 /** Long frames (tab switch, debugger) must not teleport animations. */
@@ -43,6 +43,7 @@ export class GameEngine {
   private readonly rig: CameraRig;
   private readonly framingPoints: Vector3[];
   private readonly updatables: Updatable[];
+  private readonly fadeables: Fadeable[];
   private readonly resizeObserver: ResizeObserver;
   private readonly ball: Mesh;
   private readonly aimIndicator: AimIndicator;
@@ -66,6 +67,7 @@ export class GameEngine {
     const course3d = createCourseScene(course, createMaterials());
     const environment = createEnvironment(this.scene);
     this.ball = course3d.ball;
+    this.fadeables = course3d.fadeables;
     this.framingPoints = course3d.framingPoints;
     this.splash = createSplash();
     this.teleportFlash = createTeleportFlash();
@@ -176,6 +178,9 @@ export class GameEngine {
     this.rig.update(delta, this.ball.position);
     for (const updatable of this.updatables) {
       updatable.update(this.elapsed, delta);
+    }
+    for (const fadeable of this.fadeables) {
+      fadeable.update(this.ball.position, delta);
     }
     this.aimIndicator.update(
       this.ball.position,

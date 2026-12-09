@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import type { CourseDefinition } from '../../shared/types/course';
 import type { GolferitPostData } from '../../shared/daily';
 import { GameCanvas } from '../components/GameCanvas';
@@ -12,6 +12,11 @@ import { useGameSnapshot } from '../hooks/useGameSnapshot';
 import { usePlayer } from '../hooks/usePlayer';
 import { useScoreboard } from '../hooks/useScoreboard';
 import { ScoreboardStore } from '../services/ScoreboardStore';
+
+// Shares the Three.js chunk the game already loaded.
+const CoursePreview = lazy(() =>
+  import('../editor/CoursePreview').then((m) => ({ default: m.CoursePreview }))
+);
 
 type GameScreenProps = {
   course: CourseDefinition;
@@ -29,6 +34,7 @@ export const GameScreen = ({ course, post }: GameScreenProps) => {
   const scoreboard = useScoreboard(scoreboardStore);
   const [zoom] = useState(() => new ZoomController());
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const openLeaderboard = () => {
     setLeaderboardOpen(true);
@@ -45,6 +51,7 @@ export const GameScreen = ({ course, post }: GameScreenProps) => {
         snapshot={snapshot}
         scoreboard={scoreboard}
         onOpenLeaderboard={openLeaderboard}
+        onOpenPreview={() => setPreviewOpen(true)}
       />
       <ZoomControls zoom={zoom} />
       {snapshot.result && !leaderboardOpen ? (
@@ -62,6 +69,16 @@ export const GameScreen = ({ course, post }: GameScreenProps) => {
           onClose={() => setLeaderboardOpen(false)}
           onRetry={() => void scoreboardStore.refreshLeaderboard()}
         />
+      ) : null}
+      {previewOpen ? (
+        <Suspense fallback={null}>
+          <CoursePreview
+            course={course}
+            backLabel="Back"
+            showTitle={false}
+            onBack={() => setPreviewOpen(false)}
+          />
+        </Suspense>
       ) : null}
     </main>
   );

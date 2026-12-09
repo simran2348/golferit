@@ -8,21 +8,27 @@ const ZOOM_STEP = 1.4;
 type CoursePreviewProps = {
   course: CourseDefinition;
   onBack: () => void;
-  /** Play this course right away. */
-  onTest: () => void;
+  /** Play this course right away. Leave out to hide the button. */
+  onTest?: () => void;
+  backLabel?: string;
+  /** Name and par in the corner. Off for the game's 360° view. */
+  showTitle?: boolean;
 };
 
 const roundButton =
-  'flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-xl font-black text-slate-700 shadow-lg hover:bg-white';
+  'flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg font-black text-slate-700 shadow-md hover:bg-white';
 
 /**
- * Full-screen 3D look at the course being built: nothing else on screen.
+ * Full-screen 3D look at a course, nothing else on screen: the editor's
+ * 3D view, and the game's 360° view.
  * Drag to spin it all the way round, pinch or scroll to zoom.
  */
 export const CoursePreview = ({
   course,
   onBack,
   onTest,
+  backLabel = 'Editor',
+  showTitle = true,
 }: CoursePreviewProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
@@ -58,28 +64,38 @@ export const CoursePreview = ({
         <button
           type="button"
           onClick={onBack}
-          className="pointer-events-auto rounded-full bg-slate-800 px-4 py-2 text-sm font-bold text-white shadow-lg hover:bg-slate-700"
+          className="pointer-events-auto rounded-full bg-slate-800 px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-slate-700"
         >
-          ← Editor
+          ← {backLabel}
         </button>
-        <p className="max-w-[60%] truncate rounded-full bg-white/90 px-3 py-1.5 text-sm font-extrabold text-slate-800 shadow">
-          {course.name} · Par {course.par}
-        </p>
+        {showTitle ? (
+          <p className="max-w-[60%] truncate rounded-full bg-white/90 px-3 py-1.5 text-sm font-extrabold text-slate-800 shadow">
+            {course.name} · Par {course.par}
+          </p>
+        ) : null}
       </div>
 
       {webglAvailable ? (
         <>
-          <button
-            type="button"
-            onClick={onTest}
-            className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-7 py-3 font-extrabold text-white shadow-[0_4px_0_#c2410c] transition hover:bg-orange-400 active:translate-y-1 active:shadow-[0_1px_0_#c2410c]"
+          {onTest ? (
+            <button
+              type="button"
+              onClick={onTest}
+              className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-7 py-3 font-extrabold text-white shadow-[0_4px_0_#c2410c] transition hover:bg-orange-400 active:translate-y-1 active:shadow-[0_1px_0_#c2410c]"
+            >
+              ▶ Test
+            </button>
+          ) : null}
+          <p
+            className={`pointer-events-none absolute rounded-full bg-sky-950/40 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white ${
+              onTest
+                ? 'bottom-20 left-3 sm:bottom-4'
+                : 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2'
+            }`}
           >
-            ▶ Test
-          </button>
-          <p className="pointer-events-none absolute bottom-20 left-3 rounded-full sm:bottom-4 bg-sky-950/40 px-3 py-1.5 text-xs font-semibold text-white">
             Drag to spin · pinch or scroll to zoom
           </p>
-          <div className="absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+          <div className="absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5">
             <button
               type="button"
               aria-label="Zoom in"

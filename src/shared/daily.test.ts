@@ -185,7 +185,7 @@ describe('parsePostData', () => {
 });
 
 describe('postLabel', () => {
-  test('labels daily posts with number and date', () => {
+  test('labels daily posts with their number', () => {
     assert.equal(
       postLabel({
         kind: 'daily',
@@ -193,14 +193,14 @@ describe('postLabel', () => {
         date: EPOCH,
         number: 1,
       }),
-      'Daily #1 · Nov 18'
+      'Daily Challenge #1'
     );
   });
 
-  test('labels practice posts', () => {
+  test('leaves old practice posts unlabelled', () => {
     assert.equal(
       postLabel({ kind: 'practice', courseId: DEFAULT_COURSE.id }),
-      'Practice'
+      null
     );
   });
 });
@@ -217,7 +217,7 @@ describe('community dailies', () => {
     const parsed = parsePostData(JSON.parse(JSON.stringify(daily)));
     assert.deepEqual(parsed, daily);
     assert.equal(courseForPost(parsed).name, course.design.name);
-    assert.equal(postLabel(parsed), 'Daily #12 · Dec 5');
+    assert.equal(postLabel(parsed), 'Daily Challenge #12');
   });
 
   test('a broken player course falls back to the default course', () => {
@@ -273,7 +273,7 @@ describe('community posts', () => {
   });
 
   test('labels the post with its author', () => {
-    assert.equal(postLabel(parsePostData(community)), 'By u/green_putter');
+    assert.equal(postLabel(parsePostData(community)), 'Community Course');
   });
 
   test('bad community data falls back to the default course', () => {

@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  Material,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -43,8 +44,72 @@ import {
   WALL_HEIGHT,
   WINDMILL,
 } from '../../../shared/constants/game';
-import type { Updatable } from '../engine/types';
+import type { Fadeable, Updatable } from '../engine/types';
 import { PALETTE, type Materials } from './materials';
+
+/** Opacity of a windmill or tunnel while the ball is in or near it. */
+const SEE_THROUGH_OPACITY = 0.25;
+/**
+ * Start fading this far before the ball reaches the obstacle: a putt
+ * crosses a windmill in a fraction of a second, so fading only once it is
+ * inside is too late to see it.
+ */
+const APPROACH_MARGIN = 1;
+/** Fade speeds (per second): clear almost at once, come back gently. */
+const FADE_OUT_RATE = 30;
+const FADE_IN_RATE = 5;
+
+/**
+ * Lets the ball show through `group` while it rolls in or near the given
+ * footprint (half sizes in the group's own frame, before its yaw). The
+ * group gets its own copies of its materials so only it fades.
+ */
+const seeThrough = (
+  group: Group,
+  rotationY: number,
+  halfX: number,
+  halfZ: number
+): Fadeable => {
+  const materials: Material[] = [];
+  group.traverse((object) => {
+    if (!(object instanceof Mesh) || !(object.material instanceof Material)) {
+      return;
+    }
+    const copy = object.material.clone();
+    object.material = copy;
+    materials.push(copy);
+  });
+  const cos = Math.cos(rotationY);
+  const sin = Math.sin(rotationY);
+  let opacity = 1;
+  return {
+    update: (ball, delta) => {
+      const dx = ball.x - group.position.x;
+      const dz = ball.z - group.position.z;
+      // World → local (inverse yaw).
+      const along = dx * cos - dz * sin;
+      const across = dx * sin + dz * cos;
+      const near =
+        Math.abs(along) <= halfX + APPROACH_MARGIN &&
+        Math.abs(across) <= halfZ + APPROACH_MARGIN;
+      const target = near ? SEE_THROUGH_OPACITY : 1;
+      if (opacity === target) return;
+      const rate = near ? FADE_OUT_RATE : FADE_IN_RATE;
+      opacity += (target - opacity) * Math.min(delta * rate, 1);
+      if (Math.abs(target - opacity) < 0.01) opacity = target;
+      const transparent = opacity < 1;
+      for (const material of materials) {
+        material.opacity = opacity;
+        material.depthWrite = !transparent;
+        if (material.transparent !== transparent) {
+          material.transparent = transparent;
+          // The shader of an opaque material ignores opacity: rebuild it.
+          material.needsUpdate = true;
+        }
+      }
+    },
+  };
+};
 
 const shadowed = (mesh: Mesh): Mesh => {
   mesh.castShadow = true;
@@ -59,7 +124,7 @@ const shadowed = (mesh: Mesh): Mesh => {
 const createWindmill = (
   windmill: WindmillObstacle,
   materials: Materials
-): { group: Group; updatable: Updatable } => {
+): { group: Group; updatable: Updatable; fadeable: Fadeable } => {
   const group = new Group();
   group.name = windmill.id;
   group.position.set(windmill.position.x, 0, windmill.position.z);
@@ -133,6 +198,12 @@ const createWindmill = (
 
   return {
     group,
+    fadeable: seeThrough(
+      group,
+      windmill.rotationY,
+      baseDepth / 2 + 0.2,
+      baseWidth / 2
+    ),
     updatable: {
       update: (elapsed) => {
         blades.rotation.x = windmillBladeAngle(windmill, elapsed);
@@ -215,7 +286,10 @@ const createSlider = (
 };
 
 /** Stone side walls with a flattened half-pipe roof the ball rolls under. */
-const createTunnel = (tunnel: TunnelObstacle, materials: Materials): Group => {
+const createTunnel = (
+  tunnel: TunnelObstacle,
+  materials: Materials
+): { group: Group; fadeable: Fadeable } => {
   const group = new Group();
   group.name = tunnel.id;
   group.position.set(tunnel.position.x, 0, tunnel.position.z);
@@ -274,7 +348,15 @@ const createTunnel = (tunnel: TunnelObstacle, materials: Materials): Group => {
   }
 
   group.add(roof);
-  return group;
+  return {
+    group,
+    fadeable: seeThrough(
+      group,
+      tunnel.rotationY,
+      tunnel.length / 2 + 0.1,
+      tunnel.outerWidth / 2
+    ),
+  };
 };
 
 /** Turf hump with wooden side cheeks; same profile as the physics hull. */
@@ -555,10 +637,11 @@ const createPortal = (
 export const createObstacles = (
   obstacles: Obstacle[],
   materials: Materials
-): { group: Group; updatables: Updatable[] } => {
+): { group: Group; updatables: Updatable[]; fadeables: Fadeable[] } => {
   const group = new Group();
   group.name = 'obstacles';
   const updatables: Updatable[] = [];
+  const fadeables: Fadeable[] = [];
 
   for (const obstacle of obstacles) {
     switch (obstacle.kind) {
@@ -566,6 +649,7 @@ export const createObstacles = (
         const windmill = createWindmill(obstacle, materials);
         group.add(windmill.group);
         updatables.push(windmill.updatable);
+        fadeables.push(windmill.fadeable);
         break;
       }
       case 'bumper':
@@ -577,9 +661,12 @@ export const createObstacles = (
         updatables.push(slider.updatable);
         break;
       }
-      case 'tunnel':
-        group.add(createTunnel(obstacle, materials));
+      case 'tunnel': {
+        const tunnel = createTunnel(obstacle, materials);
+        group.add(tunnel.group);
+        fadeables.push(tunnel.fadeable);
         break;
+      }
       case 'ramp':
         group.add(createRamp(obstacle, materials));
         break;
@@ -610,5 +697,5 @@ export const createObstacles = (
     }
   }
 
-  return { group, updatables };
+  return { group, updatables, fadeables };
 };

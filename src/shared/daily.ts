@@ -251,14 +251,17 @@ export const courseForPost = (postData: GolferitPostData): CourseDefinition => {
     : (getCourseById(postData.courseId) ?? DEFAULT_COURSE);
 };
 
-/** Short label for HUD/splash: "Daily #12 · Nov 29", "By u/name", "Practice". */
-export const postLabel = (postData: GolferitPostData): string => {
+/**
+ * Label for the HUD and splash: "Daily Challenge #12" or "Community Course".
+ * Old practice posts still play, without a label.
+ */
+export const postLabel = (postData: GolferitPostData): string | null => {
   switch (postData.kind) {
     case 'daily':
-      return `Daily #${postData.number} · ${formatChallengeDate(postData.date)}`;
+      return `Daily Challenge #${postData.number}`;
     case 'community':
-      return `By u/${postData.author}`;
+      return 'Community Course';
     case 'practice':
-      return 'Practice';
+      return null;
   }
 };

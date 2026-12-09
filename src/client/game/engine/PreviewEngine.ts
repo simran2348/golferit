@@ -34,6 +34,11 @@ const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 5;
 /** Keep the camera above the island: never look from underneath. */
 const MAX_POLAR_ANGLE = Math.PI * 0.45;
+/**
+ * How far the hanging rocks typically show below the island: deeper than
+ * the framing points, which only make sure the top is never clipped.
+ */
+const VISIBLE_ROCK_DEPTH = -3;
 
 type Built = {
   root: Group;
@@ -41,6 +46,8 @@ type Built = {
   updatables: Updatable[];
   /** Sphere around the playable island: frames the view at any angle. */
   bounds: Sphere;
+  /** The island's outline, top and bottom: centres the starting view. */
+  framingPoints: Vector3[];
 };
 
 /**
@@ -105,6 +112,7 @@ export class PreviewEngine {
       bounds: new Box3()
         .setFromPoints(course3d.framingPoints)
         .getBoundingSphere(new Sphere()),
+      framingPoints: course3d.framingPoints,
     };
     if (firstCourse) this.resetView();
     else this.resize();
@@ -124,10 +132,28 @@ export class PreviewEngine {
     const built = this.built;
     if (!built) return;
     const center = built.bounds.center;
-    this.controls.target.copy(center);
     this.camera.position
       .copy(center)
       .addScaledVector(START_DIRECTION, CAMERA_DISTANCE);
+    this.camera.lookAt(center);
+    this.camera.updateMatrixWorld();
+    // Seen at an angle the island isn't centred on its 3D middle (the
+    // hanging rocks pull it down): centre what is actually on screen.
+    const onScreen = new Box3().setFromPoints(
+      built.framingPoints.map((point) =>
+        point
+          .clone()
+          .setY(point.y < 0 ? VISIBLE_ROCK_DEPTH : point.y)
+          .applyMatrix4(this.camera.matrixWorldInverse)
+      )
+    );
+    const offset = onScreen
+      .getCenter(new Vector3())
+      .setZ(0)
+      .applyMatrix4(this.camera.matrixWorld)
+      .sub(this.camera.position);
+    this.camera.position.add(offset);
+    this.controls.target.copy(center).add(offset);
     this.camera.zoom = 1;
     this.resize();
     this.controls.update();

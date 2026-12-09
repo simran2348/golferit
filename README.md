@@ -16,9 +16,9 @@ Every day a new **Daily Challenge** post appears with a built-in hole or a playe
    - Sand slows the ball right down. Boost pads push it along their arrows. Roll into a teleporter and the ball pops out of its twin, still moving the same way.
    - The hole ends after 10 strokes.
 4. Use the **+ / −** buttons to zoom. Zoomed in, the camera follows the ball; **⤢** shows the whole course again. Buttons are used instead of pinch so a zoom can never be mistaken for a putt.
-5. Your score is saved if you're logged in to Reddit. Tap 🏆, here or on the post itself, to see the leaderboard. The result popup shows the top 10 and lets you post your score as a comment.
+5. Your score is saved if you're logged in to Reddit. Tap 🏆 on the post to see the leaderboard. In the game, **360°** (under 🏆) shows the course on its own: drag to spin, pinch or scroll to zoom. Windmills and tunnels turn see-through as the ball reaches them, so you can follow it through. The result popup shows the top 10 and lets you post your score as a comment.
 
-**Daily streak:** finish the day's challenge on that day (UTC) to extend your streak 🔥. Replaying the same day doesn't add to it, older dailies and practice posts don't count, and missing a daily resets it. Days with no daily (paused by the moderators) don't break a streak.
+**Daily streak:** finish the day's challenge on that day (UTC) to extend your streak 🔥. Replaying the same day doesn't add to it, older dailies and community courses don't count, and missing a daily resets it. Days with no daily (paused by the moderators) don't break a streak.
 
 **Ranking:** fewest strokes first, then fastest time. The timer starts at your first putt and stops when the ball drops in.
 
@@ -85,7 +85,6 @@ Installing the app posts nothing. Daily challenges start when a moderator uses *
 
 - **Post today's daily challenge**: the first time, posts daily #1 and starts the daily schedule. After that it's a fallback if the scheduled task hasn't run yet (it never posts twice for one day).
 - **Pause daily challenges** / **Resume daily challenges**: stop or restart the automatic daily post. Resume also starts the schedule if nobody has yet (first post at the next 00:00 UTC). While paused, **Post today's daily challenge** still works for a one-off. Numbering carries on where it stopped: pause after #3 and the next daily is #4.
-- **Create a practice post**: opens a form listing every hole. Pick one to create a free-play post for it (its own leaderboard, no streak). Handy for trying out any hole.
 
 ## Commands
 
@@ -139,7 +138,7 @@ src/
     scoring.ts     Score packing (strokes + time) and time formatting
     api.ts         Request/response types
   client/          Runs in the iframe on reddit.com
-    splash.tsx     Lightweight feed preview (no Three.js)
+    splash.tsx     Feed preview: title, hole, a still 3D picture, buttons
     game.tsx       Full-screen game entry
     editor.tsx     Course editor entry (3D loads only for test play)
     editor/        Editor screen, grid, tools, test play
@@ -168,13 +167,13 @@ src/
 
 **The ramp is retired.** The editor no longer offers it, saved drafts lose theirs when resumed, and new courses can't include one (`RETIRED_ITEMS`). The engine still supports it so posts already published with ramps play exactly as before.
 
-**Retired holes stay resolvable.** The first four holes (Meadow Mill, Bridge Bay, Slider Alley, Tunnel Twist) and the two that used ramps (Ramp Rally and the original Grand Tour) are out of the rotation and the practice menu, but `getCourseById` still finds them, so posts created on them keep opening the hole their scores were set on.
+**Retired holes stay resolvable.** The first four holes (Meadow Mill, Bridge Bay, Slider Alley, Tunnel Twist) and the two that used ramps (Ramp Rally and the original Grand Tour) are out of the rotation, but `getCourseById` still finds them, so posts created on them keep opening the hole their scores were set on.
 
 **Editor designs build real courses.** A design is a tile string plus a list of items. `buildCourseFromDesign` traces the track's edges into the wall outline, turns water regions into ponds set slightly in from the walls, sizes each slider to its corridor, and adds scenery. It's pure and shared, so the client previews with it and the server can re-run it before anything is published.
 
 **Dailies count up, not by date.** Each subreddit keeps a counter of posted dailies (`dailyCount`), and the nth built-in daily plays the nth hole of the rotation. Each daily also records the date of the one before it (`dailyPrev:<date>`), which is what streaks check, so paused days neither skip numbers nor break streaks. Subreddits from before the counter carry on from their old date-based number. The scheduler and the moderator menu both go through one function that creates at most one post per day.
 
-**Fast first load.** Rapier's WebAssembly is about 1.65 MB gzipped, so it's loaded in its own chunk after the course is already on screen. The game shell is about 157 KB gzipped, and the feed splash never loads Three.js or Rapier.
+**Fast first load.** Rapier's WebAssembly is about 1.65 MB gzipped, so it's loaded in its own chunk after the course is already on screen. The game shell is about 157 KB gzipped, and the feed splash never loads Rapier. It loads Three.js after it's on screen, renders the course once into a still picture and frees the WebGL context, so a feed of posts never holds many.
 
 ## Scoring and anti-cheat
 
@@ -210,7 +209,7 @@ Scores are stored in a Redis sorted set per post. The score packs strokes and ti
 ## Things to know
 
 - **Logged-out viewers** can play and see the leaderboard, but scores aren't saved. They can also try the editor and test-play what they build, but a banner tells them up front that nothing will be saved, and **Publish** is replaced by a disabled "Log in to publish".
-- **Leaderboards are per post.** Each daily (and each practice post) has its own board.
+- **Leaderboards are per post.** Each daily and each community course has its own board.
 - **Days are UTC.** The daily post and streak days roll over at 00:00 UTC, which isn't midnight for most players.
 - **The timer is real elapsed time.** It keeps running if you switch tabs mid-round.
 - **Rounds that hit the 10-stroke limit aren't submitted.**

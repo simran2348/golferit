@@ -1,3 +1,4 @@
+import { exitExpandedMode, getWebViewMode } from '@devvit/web/client';
 import { useState } from 'react';
 import { scoreComment } from '../../shared/scoreComment';
 import type { CourseDefinition } from '../../shared/types/course';
@@ -17,6 +18,14 @@ type ResultCardProps = {
   post: GolferitPostData;
   scoreboard: ScoreboardState;
   onPlayAgain: () => void;
+};
+
+const isExpanded = (): boolean => {
+  try {
+    return getWebViewMode() === 'expanded';
+  } catch {
+    return false;
+  }
 };
 
 const relativeToPar = (strokes: number, par: number): string => {
@@ -141,6 +150,8 @@ export const ResultCard = ({
   // Prefer the server-measured (official) time once the score is saved.
   const official = submission.status === 'saved' ? submission.result : null;
   const timeMs = official?.timeMs ?? result.elapsedMs;
+  // Back to the post in the feed; only possible from the expanded view.
+  const [canExit] = useState(() => isExpanded());
 
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-sky-950/30 p-4 backdrop-blur-[2px]">
@@ -209,12 +220,21 @@ export const ResultCard = ({
             </div>
           ) : null}
         </div>
-        <div className="shrink-0 px-5 pt-1 pb-5 sm:px-6 sm:pb-6">
+        <div className="flex shrink-0 gap-2 px-5 pt-1 pb-5 sm:px-6 sm:pb-6">
+          {canExit ? (
+            <button
+              type="button"
+              onClick={(event) => exitExpandedMode(event.nativeEvent)}
+              className="shrink-0 cursor-pointer rounded-full bg-slate-100 px-5 py-3 text-base font-extrabold text-slate-700 shadow-[0_4px_0_#cbd5e1] transition hover:bg-slate-200 active:translate-y-1 active:shadow-[0_1px_0_#cbd5e1]"
+            >
+              Exit
+            </button>
+          ) : null}
           <button
             type="button"
             autoFocus
             onClick={onPlayAgain}
-            className="w-full shrink-0 cursor-pointer rounded-full bg-orange-500 py-3 text-base font-extrabold text-white shadow-[0_4px_0_#c2410c] transition hover:bg-orange-400 active:translate-y-1 active:shadow-[0_1px_0_#c2410c]"
+            className="min-w-0 flex-1 cursor-pointer rounded-full bg-orange-500 py-3 text-base font-extrabold text-white shadow-[0_4px_0_#c2410c] transition hover:bg-orange-400 active:translate-y-1 active:shadow-[0_1px_0_#c2410c]"
           >
             Play again
           </button>

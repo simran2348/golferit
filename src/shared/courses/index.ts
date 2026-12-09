@@ -17,7 +17,7 @@ import { GRAND_TOUR as RAMP_GRAND_TOUR, RAMP_RALLY } from './retired/rampHoles';
 import { SLIDER_ALLEY } from './retired/sliderAlley';
 import { TUNNEL_TWIST } from './retired/tunnelTwist';
 
-/** Built-in holes, in daily-rotation order. Shown in the practice menu. */
+/** Built-in holes, in daily-rotation order. */
 export const COURSE_CATALOG: readonly CourseDefinition[] = [
   BUMPER_LANE,
   SANDY_SHORE,

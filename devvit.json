@@ -49,18 +49,8 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/daily-resume"
-      },
-      {
-        "label": "Create a practice post",
-        "description": "Create a Golferit practice post on a hole you choose",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/post-create"
       }
     ]
-  },
-  "forms": {
-    "practiceCourse": "/internal/form/practice-course"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
