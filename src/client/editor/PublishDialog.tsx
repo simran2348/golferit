@@ -129,7 +129,7 @@ export const PublishDialog = ({
             >
               <Option
                 title="Community course"
-                text="Posted right away, credited to you, with its own leaderboard."
+                text="Posted right away from your account, with its own leaderboard."
                 selected={kind === 'community'}
                 disabled={busy}
                 onSelect={() => onKindChange('community')}

@@ -7,9 +7,13 @@ type LeaderboardListProps = {
   topOnly?: boolean;
 };
 
+/*
+ * Sized so the header, the top 10 and the viewer's row always fit without
+ * scrolling: 28px rows normally, 18px rows on short screens (`compact`).
+ */
 const Row = ({ entry, isMe }: { entry: ScoreEntry; isMe: boolean }) => (
   <li
-    className={`flex items-center gap-3 rounded-xl px-3 py-1.5 text-sm ${
+    className={`flex items-center gap-3 rounded-lg px-3 py-1 text-sm leading-5 compact:py-px compact:text-xs compact:leading-4 ${
       isMe ? 'bg-emerald-100 font-bold text-emerald-900' : 'text-slate-700'
     }`}
   >
@@ -43,8 +47,8 @@ export const LeaderboardList = ({
   }
 
   return (
-    <ol className="flex flex-col gap-0.5">
-      <li className="flex gap-3 px-3 text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+    <ol className="flex flex-col gap-0.5 compact:gap-0">
+      <li className="flex gap-3 px-3 text-[10px] leading-4 font-bold tracking-widest text-slate-400 uppercase compact:leading-3">
         <span className="w-6 text-right">#</span>
         <span className="flex-1 text-left">Player</span>
         <span>Strokes</span>
@@ -55,9 +59,11 @@ export const LeaderboardList = ({
       ))}
       {me && !meShown && !topOnly ? (
         <>
-          <li aria-hidden="true" className="text-center text-slate-300">
-            ⋯
-          </li>
+          {/* Your rank, below the top 10, after a dashed rule. */}
+          <li
+            aria-hidden="true"
+            className="mx-3 my-1 border-t border-dashed border-slate-300 compact:my-0.5"
+          />
           <Row entry={me} isMe />
         </>
       ) : null}

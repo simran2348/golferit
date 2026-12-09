@@ -14,8 +14,11 @@ export const publishCooldownLeft = async (userId: string): Promise<number> => {
 };
 
 /**
- * Create the community post. Posted by the app account (no extra consent
- * prompt); the title credits the creator.
+ * Create the community post from the creator's own account (they pressed
+ * Publish, and the dialog says it posts from their account). The course is
+ * their content, so it carries their name, karma and account standing, and
+ * goes through the subreddit's usual rules for user posts. Daily challenges
+ * are different: moderators approve each one, then the app posts it.
  */
 export const publishCommunityCourse = async (
   userId: string,
@@ -30,8 +33,13 @@ export const publishCommunityCourse = async (
     creatorStrokes,
   };
   if (!fitsInPost(postData)) throw new Error('Course too large for a post');
+  const name = design.name.trim();
   const post = await reddit.submitCustomPost({
-    title: `${design.name.trim()} by u/${author} · Par ${design.par}`,
+    runAs: 'USER',
+    // Everything the player wrote, for Reddit's checks on user content: the
+    // name is the only free text (the layout is tiles from a fixed palette).
+    userGeneratedContent: { text: name },
+    title: `${name} · Par ${design.par}`,
     postData,
   });
   const until = Date.now() + COOLDOWN_MS;

@@ -15,25 +15,25 @@ export const LeaderboardPanel = ({
   const { leaderboard, leaderboardError } = scoreboard;
   return (
     <div
-      className="absolute inset-0 flex items-center justify-center bg-sky-950/30 p-4 backdrop-blur-[2px]"
+      className="absolute inset-0 flex items-center justify-center bg-sky-950/30 p-3 backdrop-blur-[2px] compact:p-2"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-labelledby="leaderboard-title"
-        className="animate-notice-in flex max-h-full w-full max-w-sm roomy:max-w-md flex-col rounded-3xl bg-white p-5 text-left shadow-2xl shadow-sky-950/30"
+        className="animate-notice-in flex max-h-full w-full max-w-sm roomy:max-w-md flex-col overflow-hidden rounded-3xl bg-white p-4 text-left shadow-2xl shadow-sky-950/30 compact:rounded-2xl compact:p-3"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <div>
+        <div className="mb-2 flex shrink-0 items-center justify-between gap-2 compact:mb-1">
+          <div className="min-w-0">
             <h2
               id="leaderboard-title"
-              className="text-xl font-black text-slate-800"
+              className="text-lg leading-7 font-black text-slate-800 compact:text-base compact:leading-6"
             >
               Leaderboard
             </h2>
             {leaderboard ? (
-              <p className="text-xs font-medium text-slate-500">
+              <p className="truncate text-xs font-medium text-slate-500 compact:text-[10px] compact:leading-[14px]">
                 {leaderboard.totalPlayers}{' '}
                 {leaderboard.totalPlayers === 1 ? 'player' : 'players'} · fewest
                 strokes, then fastest
@@ -45,12 +45,13 @@ export const LeaderboardPanel = ({
             autoFocus
             onClick={onClose}
             aria-label="Close leaderboard"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-600 hover:bg-slate-200"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-600 hover:bg-slate-200 compact:h-7 compact:w-7 compact:text-base"
           >
             ×
           </button>
         </div>
-        <div className="thin-scrollbar min-h-0 overflow-y-auto">
+        {/* Never scrolls: the list is sized to fit (see LeaderboardList). */}
+        <div className="min-h-0 overflow-hidden">
           {leaderboard ? (
             <LeaderboardList leaderboard={leaderboard} />
           ) : leaderboardError ? (

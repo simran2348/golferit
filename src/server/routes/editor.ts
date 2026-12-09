@@ -115,7 +115,11 @@ editor.post('/publish', async (c) => {
     return c.json<PublishResponse>({ type: 'published', ...post });
   } catch (error) {
     console.error(`Publish failed for ${userId}:`, error);
-    return fail(c, 'server', 'Could not publish your course');
+    return fail(
+      c,
+      'server',
+      'Could not publish your course. Make sure your account can post in this community, then try again.'
+    );
   }
 });
 

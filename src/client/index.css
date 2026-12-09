@@ -33,6 +33,8 @@
  */
 /* The smallest feed card: drop what isn't needed so the buttons fit. */
 @custom-variant short (@media (max-height: 400px));
+/* Too short for the full-size leaderboard (top 10 and your rank, no scroll). */
+@custom-variant compact (@media (max-height: 480px));
 @custom-variant roomy (@media (min-width: 640px) and (min-height: 480px));
 @custom-variant desktop (@media (min-width: 1024px) and (min-height: 600px));
 
