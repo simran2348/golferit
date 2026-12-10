@@ -24,8 +24,16 @@ export const PARTITION_THICKNESS = 0.2;
 /** Tunnel side walls; the arched roof above is visual only (out of reach). */
 export const TUNNEL_WALL_HEIGHT = 0.5;
 
-/** Width of the grassy rough between the wooden walls and the island edge. */
-export const ISLAND_MARGIN = 1.4;
+/**
+ * Width of the grassy rough between the wooden walls and the island edge,
+ * where no other piece of track is near: one editor tile.
+ */
+export const ISLAND_MARGIN = 1.5;
+/**
+ * Open sky between two islands when there's room: one tile. Tracks closer
+ * than that keep a thin rim each and a narrower gap (see editor/islands).
+ */
+export const ISLAND_AIR = 1.5;
 
 /** Windmill geometry. Local frame: tunnel runs along X, blades on the -X face. */
 export const WINDMILL = {

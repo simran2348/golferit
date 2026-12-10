@@ -6,7 +6,7 @@ import {
   ROUND_TTL_SECONDS,
   MIN_ROUND_MS,
 } from '../../shared/constants/game';
-import { isPointInPolygon } from '../../shared/course/geometry';
+import { isOnTrack } from '../../shared/course/rules';
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
@@ -101,7 +101,7 @@ export const validateShotLog = (
     }
     const length = Math.hypot(shot.dx, shot.dz);
     if (length < 0.98 || length > 1.02) return 'Invalid shot direction';
-    if (!isPointInPolygon({ x: shot.x, z: shot.z }, course.outline)) {
+    if (!isOnTrack({ x: shot.x, z: shot.z }, course)) {
       return 'Shot taken off the course';
     }
   }

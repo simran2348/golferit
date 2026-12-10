@@ -147,7 +147,8 @@ export class GameEngine {
       this.ball,
       {
         splash: (position) => this.splash.trigger(position),
-        teleport: (from, to) => this.teleportFlash.trigger(from, to),
+        teleport: (from, to, pair) =>
+          this.teleportFlash.trigger(from, to, pair),
       }
     );
     const controls = new ShotControls({

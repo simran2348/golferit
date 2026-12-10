@@ -140,12 +140,17 @@ export type BoostObstacle = {
  * Two linked holes. Rolling into either one pops the ball out of the other,
  * keeping its velocity. The exit is ignored until the ball has left it.
  */
+/** A linked pair: the ball rolls into `entry` and out of `exit`. */
 export type PortalObstacle = {
   kind: 'portal';
   id: string;
-  a: Vec2;
-  b: Vec2;
+  /** Which pair (0 purple, 1 red, 2 yellow); sets its colour. */
+  pair: number;
+  entry: Vec2;
+  exit: Vec2;
   radius: number;
+  /** Courses from before one-way teleporters: either end leads to the other. */
+  twoWay: boolean;
 };
 
 export type Obstacle =
@@ -186,8 +191,13 @@ export type CourseDefinition = {
   id: string;
   name: string;
   par: number;
-  /** Playable putting surface. Simple polygon; wooden walls follow its edges. */
-  outline: Vec2[];
+  /**
+   * Playable putting surfaces: one simple polygon per piece of track, the
+   * tee's first. Wooden walls follow their edges; only teleporters link them.
+   */
+  outlines: Vec2[][];
+  /** The grass islands under the track (pieces close together share one). */
+  islands: Vec2[][];
   tee: Vec2;
   cup: Vec2;
   water: WaterHazard[];

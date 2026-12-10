@@ -210,7 +210,7 @@ const poseRig = (
  * faint shadows cross the island below, which is what sells the height.
  */
 export const createBirds = (
-  islandOutline: readonly Vec2[]
+  islands: readonly (readonly Vec2[])[]
 ): { group: Group; updatable: Updatable } => {
   const group = new Group();
   group.name = 'birds';
@@ -219,7 +219,7 @@ export const createBirds = (
   let maxX = -Infinity;
   let minZ = Infinity;
   let maxZ = -Infinity;
-  for (const p of islandOutline) {
+  for (const p of islands.flat()) {
     minX = Math.min(minX, p.x);
     maxX = Math.max(maxX, p.x);
     minZ = Math.min(minZ, p.z);
@@ -318,8 +318,10 @@ export const createBirds = (
           const run = now.y / SUN_DIRECTION.y;
           const sx = now.x - SUN_DIRECTION.x * run;
           const sz = now.z - SUN_DIRECTION.z * run;
-          b.shadowRoot.visible = SHADOW_FOOTPRINT.every((o) =>
-            isPointInPolygon({ x: sx + o.x, z: sz + o.z }, islandOutline)
+          b.shadowRoot.visible = islands.some((island) =>
+            SHADOW_FOOTPRINT.every((o) =>
+              isPointInPolygon({ x: sx + o.x, z: sz + o.z }, island)
+            )
           );
           if (b.shadowRoot.visible) {
             b.shadowRoot.position.set(sx, SHADOW_Y, sz);

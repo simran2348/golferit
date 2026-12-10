@@ -12,12 +12,10 @@ import {
   Shape,
   ShapeGeometry,
   SphereGeometry,
-  TorusGeometry,
 } from 'three';
 import type {
   BoostObstacle,
   BumperObstacle,
-  PortalObstacle,
   SandObstacle,
   Obstacle,
   RampObstacle,
@@ -47,6 +45,7 @@ import {
 } from '../../../shared/constants/game';
 import type { Fadeable, Updatable } from '../engine/types';
 import { PALETTE, type Materials } from './materials';
+import { createPortal } from './portal';
 
 /** Opacity of a windmill or tunnel while the ball is in or near it. */
 const SEE_THROUGH_OPACITY = 0.25;
@@ -586,61 +585,6 @@ const createBoost = (
   };
 };
 
-/** One glowing ring with a dark core and orbiting sparks, at each end. */
-const createPortal = (
-  portal: PortalObstacle,
-  materials: Materials
-): { group: Group; updatable: Updatable } => {
-  const group = new Group();
-  group.name = portal.id;
-  const ringGeometry = new TorusGeometry(portal.radius + 0.04, 0.05, 6, 24);
-  ringGeometry.rotateX(Math.PI / 2);
-  const coreGeometry = new CylinderGeometry(
-    portal.radius,
-    portal.radius,
-    0.01,
-    24
-  );
-  const sparkGeometry = new SphereGeometry(0.035, 6, 4);
-  const sparkMaterial = new MeshBasicMaterial({ color: PALETTE.portalGlow });
-  const swirls: Group[] = [];
-
-  for (const end of [portal.a, portal.b]) {
-    const hole = new Group();
-    hole.position.set(end.x, 0, end.z);
-    const ring = shadowed(new Mesh(ringGeometry, materials.portalRing));
-    ring.position.y = 0.04;
-    const core = new Mesh(coreGeometry, materials.portalCore);
-    core.position.y = 0.006;
-    const swirl = new Group();
-    for (let i = 0; i < 3; i++) {
-      const spark = new Mesh(sparkGeometry, sparkMaterial);
-      const angle = (i * Math.PI * 2) / 3;
-      spark.position.set(
-        Math.cos(angle) * portal.radius * 0.6,
-        0.04,
-        Math.sin(angle) * portal.radius * 0.6
-      );
-      swirl.add(spark);
-    }
-    hole.add(ring, core, swirl);
-    group.add(hole);
-    swirls.push(swirl);
-  }
-
-  return {
-    group,
-    updatable: {
-      update: (elapsed) => {
-        for (const swirl of swirls) {
-          swirl.rotation.y = elapsed * 3;
-          swirl.position.y = Math.sin(elapsed * 4) * 0.015;
-        }
-      },
-    },
-  };
-};
-
 export const createObstacles = (
   obstacles: Obstacle[],
   materials: Materials
@@ -696,7 +640,7 @@ export const createObstacles = (
         break;
       }
       case 'portal': {
-        const portal = createPortal(obstacle, materials);
+        const portal = createPortal(obstacle);
         group.add(portal.group);
         updatables.push(portal.updatable);
         break;

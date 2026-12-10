@@ -10,6 +10,7 @@ import {
   PLACEHOLDER_NAME,
   createStarterDesign,
   parseDesign,
+  withOneWayPortals,
   withoutRetiredItems,
   type CourseDesign,
 } from '../../shared/editor/design';
@@ -136,7 +137,10 @@ export const useEditorDraft = () => {
         // Don't open it: keep it on offer so the user can choose.
         const parsed = design ? parseDesign(design) : null;
         setSavedDraft(
-          parsed && withoutPlaceholderName(withoutRetiredItems(parsed))
+          parsed &&
+            withoutPlaceholderName(
+              withOneWayPortals(withoutRetiredItems(parsed))
+            )
         );
         setSaveStatus('idle');
       })

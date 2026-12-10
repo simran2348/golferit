@@ -11,7 +11,9 @@ import {
   MAX_PAR,
   MIN_PAR,
   PLACEHOLDER_NAME,
+  nextPortalSlot,
   type CourseDesign,
+  type PortalEnd,
 } from '../../shared/editor/design';
 import {
   buildCourseFromDesign,
@@ -25,6 +27,7 @@ import {
   EDIT_TOOLS,
   OBSTACLE_TOOLS,
   TOOLS,
+  portalHint,
   type Tool,
   type ToolInfo,
 } from './tools';
@@ -54,7 +57,9 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
 const designKey = (design: CourseDesign) =>
   JSON.stringify({ t: design.tiles, i: design.items, p: design.par });
 
-const ToolIcon = ({ tool }: { tool: Tool }) => {
+type PortalSlot = { pair: number; end: PortalEnd };
+
+const ToolIcon = ({ tool, portal }: { tool: Tool; portal: PortalSlot }) => {
   if (tool === 'track' || tool === 'water' || tool === 'erase') {
     return (
       <span
@@ -75,7 +80,14 @@ const ToolIcon = ({ tool }: { tool: Tool }) => {
       className="h-6 w-6 desktop:h-8 desktop:w-8"
       aria-hidden="true"
     >
-      <ItemGlyph kind={tool} rotation={0} x={0} y={0} />
+      <ItemGlyph
+        kind={tool}
+        rotation={0}
+        x={0}
+        y={0}
+        pair={portal.pair}
+        end={portal.end}
+      />
     </svg>
   );
 };
@@ -84,6 +96,8 @@ type ToolRailProps = {
   label: string;
   tools: readonly ToolInfo[];
   active: Tool;
+  /** The teleporter the tool places next (its icon shows it). */
+  portal: PortalSlot;
   onSelect: (tool: Tool) => void;
   footer?: ReactNode;
 };
@@ -96,6 +110,7 @@ const ToolRail = ({
   label,
   tools,
   active,
+  portal,
   onSelect,
   footer,
 }: ToolRailProps) => (
@@ -119,7 +134,7 @@ const ToolRail = ({
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <ToolIcon tool={t.id} />
+          <ToolIcon tool={t.id} portal={portal} />
           {t.label}
         </button>
       ))}
@@ -164,6 +179,12 @@ export const EditorScreen = () => {
   const testedKey = useMemo(() => designKey(design), [design]);
   const verified = verifiedRun?.key === testedKey ? verifiedRun : null;
   const toolInfo = TOOLS.find((t) => t.id === tool);
+  // All six placed: the icon keeps showing the last (yellow) pair.
+  const portalSlot: PortalSlot = nextPortalSlot(design) ?? {
+    pair: 2,
+    end: 'out',
+  };
+  const hint = tool === 'portal' ? portalHint(design) : toolInfo?.hint;
 
   const paint = useCallback(
     (col: number, row: number, strokeStart: boolean) =>
@@ -278,6 +299,7 @@ export const EditorScreen = () => {
         {/* Edit rail · grid · obstacle rail */}
         <div className="flex min-h-0 flex-1 gap-2 px-2">
           <ToolRail
+            portal={portalSlot}
             label="Edit"
             tools={EDIT_TOOLS}
             active={tool}
@@ -304,6 +326,7 @@ export const EditorScreen = () => {
             />
           </div>
           <ToolRail
+            portal={portalSlot}
             label="Obstacles"
             tools={OBSTACLE_TOOLS}
             active={tool}
@@ -311,7 +334,7 @@ export const EditorScreen = () => {
           />
         </div>
         <p className="px-3 pt-1.5 text-center text-xs font-medium text-sky-950/80">
-          <span className="font-bold">{toolInfo?.label}:</span> {toolInfo?.hint}
+          <span className="font-bold">{toolInfo?.label}:</span> {hint}
         </p>
 
         {/* Status + test */}

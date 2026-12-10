@@ -9,9 +9,9 @@ import {
   boostVelocity,
   boostsAt,
   isInSand,
-  otherPortalEnd,
-  portalEndAt,
-  type PortalEnd,
+  portalDestination,
+  portalSideAt,
+  type PortalSide,
 } from '../../../shared/course/obstacles';
 import {
   isBallInCup,
@@ -46,7 +46,7 @@ export type GameplayEffects = {
   /** The ball just hit the water at this point. */
   splash?: (position: Vector3) => void;
   /** The ball just went through a teleporter. */
-  teleport?: (from: Vec2, to: Vec2) => void;
+  teleport?: (from: Vec2, to: Vec2, pair: number) => void;
 };
 
 type Sink = {
@@ -73,7 +73,7 @@ export class GameplaySystem {
   /** Boost pads the ball is on that have already kicked it. */
   private readonly usedBoosts = new Set<string>();
   /** Per teleporter: the end the ball arrived at and hasn't left yet. */
-  private readonly portalLocks = new Map<string, PortalEnd>();
+  private readonly portalLocks = new Map<string, PortalSide>();
 
   constructor(
     private readonly course: CourseDefinition,
@@ -208,25 +208,25 @@ export class GameplaySystem {
   }
 
   /**
-   * Into one end, out of the other with the same velocity. The exit stays
-   * locked until the ball rolls clear of it, so it can't bounce straight back.
+   * Into the entry, out of the exit with the same velocity (exits don't send
+   * the ball back, except on old two-way pairs). The end the ball arrives at
+   * stays locked until it rolls clear, so it can't bounce straight back.
    */
   private teleport(position: Vector3): boolean {
     const point = { x: position.x, z: position.z };
     for (const obstacle of this.course.obstacles) {
       if (obstacle.kind !== 'portal') continue;
-      const end = portalEndAt(obstacle, point);
-      const locked = this.portalLocks.get(obstacle.id);
-      if (end === null) {
+      const side = portalSideAt(obstacle, point);
+      if (side === null) {
         this.portalLocks.delete(obstacle.id);
         continue;
       }
-      if (end === locked) continue;
-      const exit = otherPortalEnd(end);
-      const to = obstacle[exit];
-      this.physics.moveBall(to);
-      this.portalLocks.set(obstacle.id, exit);
-      this.effects.teleport?.(point, to);
+      if (side === this.portalLocks.get(obstacle.id)) continue;
+      const destination = portalDestination(obstacle, side);
+      if (!destination) continue;
+      this.physics.moveBall(destination.at);
+      this.portalLocks.set(obstacle.id, destination.side);
+      this.effects.teleport?.(point, destination.at, obstacle.pair);
       return true;
     }
     return false;
@@ -241,8 +241,8 @@ export class GameplaySystem {
     }
     for (const obstacle of this.course.obstacles) {
       if (obstacle.kind !== 'portal') continue;
-      const end = portalEndAt(obstacle, at);
-      if (end) this.portalLocks.set(obstacle.id, end);
+      const side = portalSideAt(obstacle, at);
+      if (side) this.portalLocks.set(obstacle.id, side);
     }
   }
 

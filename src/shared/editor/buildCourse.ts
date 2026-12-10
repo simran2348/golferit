@@ -8,7 +8,6 @@ import type {
   WaterHazard,
 } from '../types/course';
 import { isPointInPolygon, offsetPolygon } from '../course/geometry';
-import { ISLAND_MARGIN } from '../constants/game';
 import {
   GRID_COLS,
   GRID_ROWS,
@@ -17,20 +16,21 @@ import {
   MIN_PAR,
   MIN_TRACK_TILES,
   NAME_MAX_LENGTH,
-  PORTAL_COUNT,
+  PORTAL_NAMES,
+  PORTAL_PAIRS,
   TILE_SIZE,
+  inGrid,
   itemTile,
   tileAt,
   type CourseDesign,
   type EditorItem,
   type TileKind,
 } from './design';
+import { traceLoops, type Cell, type InSet } from './gridOutline';
+import { islandOutlines } from './islands';
 
 export type BuildResult =
   { ok: true; course: CourseDefinition } | { ok: false; errors: string[] };
-
-type Cell = { col: number; row: number };
-type InSet = (col: number, row: number) => boolean;
 
 const NAME_PATTERN = /^[\p{L}\p{N} '’&!?.,:-]+$/u;
 
@@ -65,13 +65,15 @@ const PORTAL_RADIUS = 0.32;
 
 const isPlayable = (kind: TileKind) => kind !== 'empty';
 
+const cellKey = (col: number, row: number) => row * GRID_COLS + col;
+
 /** 4-connected flood fill. */
 const components = (inSet: InSet): Cell[][] => {
   const seen = new Set<number>();
   const result: Cell[][] = [];
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
-      const key = row * GRID_COLS + col;
+      const key = cellKey(col, row);
       if (!inSet(col, row) || seen.has(key)) continue;
       const group: Cell[] = [];
       const stack: Cell[] = [{ col, row }];
@@ -87,8 +89,8 @@ const components = (inSet: InSet): Cell[][] => {
         ] as const) {
           const c = cell.col + dc;
           const r = cell.row + dr;
-          const k = r * GRID_COLS + c;
-          if (inSet(c, r) && !seen.has(k)) {
+          const k = cellKey(c, r);
+          if (inGrid(c, r) && inSet(c, r) && !seen.has(k)) {
             seen.add(k);
             stack.push({ col: c, row: r });
           }
@@ -114,50 +116,113 @@ const hasCornerOnlyContact = (inSet: InSet): boolean => {
   return false;
 };
 
-/**
- * Trace the boundary of a cell set into closed loops of grid-corner points.
- * Edges run clockwise (screen space) around filled cells, so each corner has
- * at most one outgoing edge once corner-only contacts are excluded.
- */
-const traceLoops = (cells: Cell[], inSet: InSet): Vec2[][] => {
-  const edges = new Map<string, Vec2>();
-  const key = (x: number, z: number) => `${x},${z}`;
-  for (const { col: c, row: r } of cells) {
-    if (!inSet(c, r - 1)) edges.set(key(c, r), { x: c + 1, z: r });
-    if (!inSet(c + 1, r)) edges.set(key(c + 1, r), { x: c + 1, z: r + 1 });
-    if (!inSet(c, r + 1)) edges.set(key(c + 1, r + 1), { x: c, z: r + 1 });
-    if (!inSet(c - 1, r)) edges.set(key(c, r + 1), { x: c, z: r });
-  }
-  const loops: Vec2[][] = [];
-  while (edges.size > 0) {
-    const [startKey] = edges.keys();
-    if (startKey === undefined) break;
-    const [sx, sz] = startKey.split(',').map(Number);
-    const loop: Vec2[] = [];
-    let cursor: Vec2 = { x: sx ?? 0, z: sz ?? 0 };
-    for (let guard = 0; guard < 4 * GRID_COLS * GRID_ROWS + 4; guard++) {
-      const k = key(cursor.x, cursor.z);
-      const next = edges.get(k);
-      if (!next) break;
-      edges.delete(k);
-      loop.push(cursor);
-      cursor = next;
-    }
-    loops.push(simplify(loop));
-  }
-  return loops;
+/** A teleporter pair as built from the design. */
+type PortalLink = {
+  pair: number;
+  entry: EditorItem;
+  exit: EditorItem;
+  twoWay: boolean;
 };
 
-/** Drop points that sit in the middle of a straight run. */
-const simplify = (loop: Vec2[]): Vec2[] =>
-  loop.filter((p, i) => {
-    const prev = loop[(i - 1 + loop.length) % loop.length]!;
-    const next = loop[(i + 1) % loop.length]!;
-    return !(
-      (prev.x === p.x && p.x === next.x) ||
-      (prev.z === p.z && p.z === next.z)
-    );
+const portalName = (pair: number) => PORTAL_NAMES[pair] ?? 'portal';
+
+/**
+ * Match teleporter ends into pairs. Old courses have one unlabelled pair that
+ * works both ways.
+ */
+const linkPortals = (
+  items: readonly EditorItem[]
+): { links: PortalLink[]; errors: string[] } => {
+  const portals = items.filter((i) => i.kind === 'portal');
+  const unlabelled = portals.filter((i) => i.end === undefined);
+  if (unlabelled.length > 0) {
+    const [entry, exit] = unlabelled;
+    return unlabelled.length === 2 && portals.length === 2 && entry && exit
+      ? { links: [{ pair: 0, entry, exit, twoWay: true }], errors: [] }
+      : {
+          links: [],
+          errors: ['Portals come in pairs. Place exactly two.'],
+        };
+  }
+  const links: PortalLink[] = [];
+  const errors: string[] = [];
+  for (let pair = 0; pair < PORTAL_PAIRS; pair++) {
+    const ends = portals.filter((i) => i.pair === pair);
+    if (ends.length === 0) continue;
+    const entry = ends.find((i) => i.end === 'in');
+    const exit = ends.find((i) => i.end === 'out');
+    if (ends.length === 2 && entry && exit) {
+      links.push({ pair, entry, exit, twoWay: false });
+    } else {
+      errors.push(
+        `Place the ${portalName(pair)} portal’s ${entry ? 'exit' : 'entry'} too.`
+      );
+    }
+  }
+  return { links, errors };
+};
+
+/** Pieces reachable from `start` following the edges. */
+const reachable = (
+  start: number,
+  edges: readonly (readonly [number, number])[]
+): Set<number> => {
+  const seen = new Set([start]);
+  const stack = [start];
+  while (stack.length > 0) {
+    const from = stack.pop()!;
+    for (const [a, b] of edges) {
+      if (a === from && !seen.has(b)) {
+        seen.add(b);
+        stack.push(b);
+      }
+    }
+  }
+  return seen;
+};
+
+/**
+ * Separate pieces of track are fine as long as teleporters give the ball a
+ * way from the tee's piece to the cup's. Pieces nothing leads to are just
+ * scenery. A teleporter must never strand the ball where it can't go on.
+ */
+const pieceErrors = (
+  pieceOf: (item: EditorItem) => number,
+  teePiece: number,
+  cupPiece: number,
+  links: readonly PortalLink[]
+): string[] => {
+  const edges = links.flatMap(({ entry, exit, twoWay }) => {
+    const pair = [pieceOf(entry), pieceOf(exit)] as const;
+    return twoWay ? [pair, [pair[1], pair[0]] as const] : [pair];
   });
+  const fromTee = reachable(teePiece, edges);
+  if (!fromTee.has(cupPiece)) {
+    // An entry on the cup's side and its exit on the tee's: the wrong way.
+    const backwards = links.find(
+      (link) =>
+        fromTee.has(pieceOf(link.exit)) && !fromTee.has(pieceOf(link.entry))
+    );
+    return [
+      backwards
+        ? `The ${portalName(backwards.pair)} portal points the wrong way: its entry goes on the tee’s side, its exit on the cup’s. Tap it to swap.`
+        : 'The tee and the cup are on separate pieces of track. Join them, or link them with a portal: entry on the tee’s side, exit on the cup’s.',
+    ];
+  }
+  const toCup = reachable(
+    cupPiece,
+    edges.map(([from, to]) => [to, from] as const)
+  );
+  const deadEnd = links.find(
+    (link) => fromTee.has(pieceOf(link.exit)) && !toCup.has(pieceOf(link.exit))
+  );
+  if (deadEnd) {
+    return [
+      `The ${portalName(deadEnd.pair)} portal leads to a dead end: the ball can’t get to the cup from there. Add a portal from there toward the cup.`,
+    ];
+  }
+  return [];
+};
 
 const ITEM_NAMES: Readonly<Record<EditorItem['kind'], string>> = {
   tee: 'Tee',
@@ -172,7 +237,7 @@ const ITEM_NAMES: Readonly<Record<EditorItem['kind'], string>> = {
   tunnel: 'Tunnel',
   sand: 'Sand trap',
   boost: 'Boost pad',
-  portal: 'Teleporter',
+  portal: 'Portal',
 };
 
 const describeItem = (item: EditorItem) => ITEM_NAMES[item.kind];
@@ -209,8 +274,6 @@ export const buildCourseFromDesign = (
   }
 
   const regions = components(playable);
-  if (regions.length > 1)
-    errors.push('All track must be connected in one piece.');
   if (hasCornerOnlyContact(playable)) {
     errors.push('Tiles can’t touch only at a corner. Join them along an edge.');
   }
@@ -236,18 +299,32 @@ export const buildCourseFromDesign = (
       );
     }
   }
-  const portals = design.items.filter((i) => i.kind === 'portal');
-  if (portals.length !== 0 && portals.length !== PORTAL_COUNT) {
-    errors.push('Teleporters come in pairs. Place exactly two.');
-  }
+  const { links, errors: portalErrors } = linkPortals(design.items);
+  errors.push(...portalErrors);
 
-  const region = regions[0];
-  if (errors.length > 0 || !region) {
+  // Which piece of track each tile belongs to.
+  const pieceAt = new Map<number, number>();
+  regions.forEach((cells, piece) => {
+    for (const { col, row } of cells) pieceAt.set(cellKey(col, row), piece);
+  });
+  const pieceOf = (item: EditorItem) =>
+    pieceAt.get(cellKey(item.col, item.row)) ?? -1;
+  const tee = tees[0];
+  const cup = cups[0];
+  if (errors.length > 0 || !tee || !cup || regions.length === 0) {
     return { ok: false, errors: [...new Set(errors)] };
   }
+  const teePiece = pieceOf(tee);
+  const pieceProblems = pieceErrors(pieceOf, teePiece, pieceOf(cup), links);
+  if (pieceProblems.length > 0) return { ok: false, errors: pieceProblems };
 
-  const loops = traceLoops(region, playable);
-  if (loops.length !== 1) {
+  // The tee's piece first, then the rest in grid order.
+  const pieces = [
+    regions[teePiece]!,
+    ...regions.filter((_, i) => i !== teePiece),
+  ];
+  const loops = pieces.map((cells) => traceLoops(cells, playable));
+  if (loops.some((pieceLoops) => pieceLoops.length !== 1)) {
     return {
       ok: false,
       errors: ['Track can’t surround empty space. Fill the gap or open it up.'],
@@ -259,7 +336,7 @@ export const buildCourseFromDesign = (
   let maxC = -Infinity;
   let minR = Infinity;
   let maxR = -Infinity;
-  for (const { col, row } of region) {
+  for (const { col, row } of pieces.flat()) {
     minC = Math.min(minC, col);
     maxC = Math.max(maxC, col);
     minR = Math.min(minR, row);
@@ -276,7 +353,8 @@ export const buildCourseFromDesign = (
     z: (row + 0.5 - centerR) * TILE_SIZE,
   });
 
-  const outline = loops[0]!.map(corner);
+  const outlines = loops.map((pieceLoops) => pieceLoops[0]!.map(corner));
+  const islands = islandOutlines(pieces).map((island) => island.map(corner));
 
   const ponds: WaterHazard[] = [];
   for (const [i, pond] of components(water).entries()) {
@@ -447,14 +525,15 @@ export const buildCourseFromDesign = (
         break;
     }
   });
-  const [portalA, portalB] = portals;
-  if (portalA && portalB) {
+  for (const { pair, entry, exit, twoWay } of links) {
     obstacles.push({
       kind: 'portal',
-      id: 'portal',
-      a: tileCenter(portalA.col, portalA.row),
-      b: tileCenter(portalB.col, portalB.row),
+      id: `portal-${pair}`,
+      pair,
+      entry: tileCenter(entry.col, entry.row),
+      exit: tileCenter(exit.col, exit.row),
       radius: PORTAL_RADIUS,
+      twoWay,
     });
   }
 
@@ -464,30 +543,53 @@ export const buildCourseFromDesign = (
       id,
       name,
       par: design.par,
-      outline,
-      tee: tileCenter(tees[0]!.col, tees[0]!.row),
-      cup: tileCenter(cups[0]!.col, cups[0]!.row),
+      outlines,
+      islands,
+      tee: tileCenter(tee.col, tee.row),
+      cup: tileCenter(cup.col, cup.row),
       water: ponds,
       bridges,
       obstacles,
-      scenery: decorate(outline),
-      islets: islets(outline),
+      scenery: decorate(outlines, islands),
+      islets: islets(islands),
     },
   };
 };
 
+/** Rough this wide stays clear of trees beside any track. */
+const SCENERY_CLEARANCE = 0.6;
+/** And this far in from the island's edge, so nothing hangs over the sky. */
+const SCENERY_EDGE = 0.45;
+
 /** Trees and rocks on the island rough, spaced out, deterministic. */
-const decorate = (outline: Vec2[]): SceneryItem[] => {
-  const ring = offsetPolygon(outline, 0.75);
+const decorate = (
+  outlines: readonly Vec2[][],
+  islands: readonly Vec2[][]
+): SceneryItem[] => {
   const candidates: Vec2[] = [];
-  ring.forEach((p, i) => {
-    const next = ring[(i + 1) % ring.length]!;
-    candidates.push(p, { x: (p.x + next.x) / 2, z: (p.z + next.z) / 2 });
-  });
+  for (const outline of outlines) {
+    const ring = offsetPolygon(outline, 0.75);
+    ring.forEach((p, i) => {
+      const next = ring[(i + 1) % ring.length]!;
+      candidates.push(p, { x: (p.x + next.x) / 2, z: (p.z + next.z) / 2 });
+    });
+  }
+  const limit = Math.min(10 + 4 * (outlines.length - 1), 16);
   const placed: SceneryItem[] = [];
   for (const [i, p] of candidates.entries()) {
-    if (placed.length >= 10) break;
-    if (isPointInPolygon(p, outline)) continue;
+    if (placed.length >= limit) break;
+    const onIsland = islands.some(
+      (island) =>
+        isPointInPolygon(p, island) &&
+        distanceToPolygon(p, island) >= SCENERY_EDGE
+    );
+    if (!onIsland) continue;
+    const nearTrack = outlines.some(
+      (outline) =>
+        isPointInPolygon(p, outline) ||
+        distanceToPolygon(p, outline) < SCENERY_CLEARANCE
+    );
+    if (nearTrack) continue;
     if (
       placed.some(
         (s) => Math.hypot(s.position.x - p.x, s.position.z - p.z) < 1.6
@@ -570,13 +672,12 @@ const distanceToPolygon = (p: Vec2, polygon: readonly Vec2[]): number =>
  * evenly around it, each kept clear of the island's grass and of the others.
  * Deterministic, so every player sees the same sky.
  */
-const islets = (outline: Vec2[]): Islet[] => {
-  const island = offsetPolygon(outline, ISLAND_MARGIN);
+const islets = (islands: readonly Vec2[][]): Islet[] => {
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
   let maxZ = -Infinity;
-  for (const p of island) {
+  for (const p of islands.flat()) {
     minX = Math.min(minX, p.x);
     maxX = Math.max(maxX, p.x);
     minZ = Math.min(minZ, p.z);
@@ -595,8 +696,12 @@ const islets = (outline: Vec2[]): Islet[] => {
     const dir = { x: Math.cos(angle), z: Math.sin(angle) };
     for (let t = 0; t < 40; t += 0.2) {
       const p = { x: center.x + dir.x * t, z: center.z + dir.z * t };
-      if (isPointInPolygon(p, island)) continue;
-      if (distanceToPolygon(p, island) < kind.radius + ISLET_GAP) continue;
+      const tooClose = islands.some(
+        (island) =>
+          isPointInPolygon(p, island) ||
+          distanceToPolygon(p, island) < kind.radius + ISLET_GAP
+      );
+      if (tooClose) continue;
       const crowded = placed.some(
         (other) =>
           Math.hypot(other.position.x - p.x, other.position.z - p.z) <

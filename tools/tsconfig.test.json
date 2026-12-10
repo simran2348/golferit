@@ -8,7 +8,8 @@
     "emitDeclarationOnly": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["../src/**/*.test.ts"],
+  // The editor's tool logic is DOM-free, so its tests run here too.
+  "include": ["../src/**/*.test.ts", "../src/client/editor/tools.ts"],
   "exclude": [],
   "references": [
     { "path": "./tsconfig.shared.json" },

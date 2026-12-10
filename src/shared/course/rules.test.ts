@@ -26,12 +26,22 @@ const course: CourseDefinition = {
   id: 'test',
   name: 'Test',
   par: 3,
-  outline: [
-    { x: -5, z: -5 },
-    { x: 5, z: -5 },
-    { x: 5, z: 5 },
-    { x: -5, z: 5 },
+  outlines: [
+    [
+      { x: -5, z: -5 },
+      { x: 5, z: -5 },
+      { x: 5, z: 5 },
+      { x: -5, z: 5 },
+    ],
+    // A second piece of track, reached only by portal.
+    [
+      { x: 8, z: -2 },
+      { x: 12, z: -2 },
+      { x: 12, z: 2 },
+      { x: 8, z: 2 },
+    ],
   ],
+  islands: [],
   tee: { x: -4, z: -4 },
   cup: { x: 0, z: 0 },
   water: [
@@ -106,6 +116,11 @@ describe('isBallOutOfBounds', () => {
 
   test('outside the outline is out of bounds', () => {
     assert.equal(isBallOutOfBounds({ x: 6, y: 0.18, z: 0 }, course), true);
+  });
+
+  test('on any piece of track is in bounds', () => {
+    assert.equal(isBallOutOfBounds({ x: 10, y: 0.18, z: 0 }, course), false);
+    assert.equal(isBallOutOfBounds({ x: 10, y: 0.18, z: 3 }, course), true);
   });
 
   test('falling below the course is out of bounds', () => {

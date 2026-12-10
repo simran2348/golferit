@@ -12,10 +12,9 @@ import {
 import type { CourseDefinition, Vec2 } from '../../../shared/types/course';
 import {
   isPointInPolygon,
-  offsetPolygon,
   polygonBounds,
 } from '../../../shared/course/geometry';
-import { CUP_RADIUS, ISLAND_MARGIN } from '../../../shared/constants/game';
+import { CUP_RADIUS } from '../../../shared/constants/game';
 import type { Materials } from './materials';
 import { createRandom } from './random';
 
@@ -38,14 +37,19 @@ const toShapePoints = <T extends Shape | Path>(
   return target;
 };
 
-/** Outline with the cup and water hazards cut out as real holes. */
+/** Outline with the cup and water hazards inside it cut out as real holes. */
 const createCutShape = (outline: Vec2[], course: CourseDefinition): Shape => {
   const shape = toShapePoints(new Shape(), outline);
-  const cup = new Path();
-  cup.absarc(course.cup.x, -course.cup.z, CUP_RADIUS, 0, Math.PI * 2, false);
-  shape.holes.push(cup);
+  if (isPointInPolygon(course.cup, outline)) {
+    const cup = new Path();
+    cup.absarc(course.cup.x, -course.cup.z, CUP_RADIUS, 0, Math.PI * 2, false);
+    shape.holes.push(cup);
+  }
   for (const pond of course.water) {
-    shape.holes.push(toShapePoints(new Path(), pond.outline));
+    const [first] = pond.outline;
+    if (first && isPointInPolygon(first, outline)) {
+      shape.holes.push(toShapePoints(new Path(), pond.outline));
+    }
   }
   return shape;
 };
@@ -112,43 +116,44 @@ const createUnderside = (
 export const createTerrain = (
   course: CourseDefinition,
   materials: Materials
-): { group: Group; islandOutline: Vec2[] } => {
+): { group: Group; islandOutlines: Vec2[][] } => {
   const group = new Group();
   group.name = 'terrain';
 
-  // Putting surface (striped), top at y = 0.
-  const fairway = new Mesh(
-    extrudeDown(
-      createCutShape(course.outline, course),
-      FAIRWAY_THICKNESS,
-      0,
-      24
-    ),
-    [materials.fairway, materials.dirt]
-  );
-  fairway.receiveShadow = true;
-  fairway.name = 'fairway';
+  // Putting surfaces (striped), top at y = 0: one per piece of track.
+  course.outlines.forEach((outline, i) => {
+    const fairway = new Mesh(
+      extrudeDown(createCutShape(outline, course), FAIRWAY_THICKNESS, 0, 24),
+      [materials.fairway, materials.dirt]
+    );
+    fairway.receiveShadow = true;
+    fairway.name = i === 0 ? 'fairway' : `fairway-${i}`;
+    group.add(fairway);
+  });
 
-  // Island body: rough grass on top, dirt sides; sits right under the fairway.
-  const islandOutline = offsetPolygon(course.outline, ISLAND_MARGIN);
-  const island = new Mesh(
-    extrudeDown(
-      createCutShape(islandOutline, course),
-      ISLAND_THICKNESS,
-      -FAIRWAY_THICKNESS,
-      24
-    ),
-    [materials.rough, materials.dirt]
-  );
-  island.receiveShadow = true;
-  island.castShadow = true;
-  island.name = 'island';
-
-  group.add(
-    fairway,
-    island,
-    createUnderside(islandOutline, materials, course.id)
-  );
+  // Island bodies: rough grass on top, dirt sides; right under the fairway.
+  course.islands.forEach((islandOutline, i) => {
+    const island = new Mesh(
+      extrudeDown(
+        createCutShape(islandOutline, course),
+        ISLAND_THICKNESS,
+        -FAIRWAY_THICKNESS,
+        24
+      ),
+      [materials.rough, materials.dirt]
+    );
+    island.receiveShadow = true;
+    island.castShadow = true;
+    island.name = i === 0 ? 'island' : `island-${i}`;
+    group.add(
+      island,
+      createUnderside(
+        islandOutline,
+        materials,
+        i === 0 ? course.id : `${course.id}-${i}`
+      )
+    );
+  });
 
   // Water hazards: a flat surface sunk below the grass inside each cut-out.
   for (const pond of course.water) {
@@ -163,5 +168,5 @@ export const createTerrain = (
     group.add(water);
   }
 
-  return { group, islandOutline };
+  return { group, islandOutlines: course.islands };
 };

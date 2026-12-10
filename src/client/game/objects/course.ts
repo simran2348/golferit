@@ -44,7 +44,7 @@ export const createCourseScene = (
 
   root.add(
     terrain.group,
-    createWalls(course.outline, materials),
+    ...course.outlines.map((outline) => createWalls(outline, materials)),
     createBridges(course.bridges, materials),
     createTee(course.tee, ball, materials),
     cup.group,
@@ -54,17 +54,19 @@ export const createCourseScene = (
 
   // Island outline at the height of the hanging rocks and of the tallest
   // props (windmill roof, flag) so nothing important is clipped.
-  const framingPoints = terrain.islandOutline.flatMap((p) => [
-    new Vector3(p.x, FRAMING_MIN_Y, p.z),
-    new Vector3(p.x, FRAMING_MAX_Y, p.z),
-  ]);
+  const framingPoints = terrain.islandOutlines
+    .flat()
+    .flatMap((p) => [
+      new Vector3(p.x, FRAMING_MIN_Y, p.z),
+      new Vector3(p.x, FRAMING_MAX_Y, p.z),
+    ]);
   const framingCenter = new Box3()
     .setFromPoints(framingPoints)
     .getCenter(new Vector3());
   const shadowBounds = new Box3().setFromObject(root);
 
   // Added after the shadow bounds: they fly high above it.
-  const flock = birds ? createBirds(terrain.islandOutline) : null;
+  const flock = birds ? createBirds(terrain.islandOutlines) : null;
   if (flock) root.add(flock.group);
 
   return {

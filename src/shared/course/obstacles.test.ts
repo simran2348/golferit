@@ -16,8 +16,8 @@ import {
   boostVelocity,
   boostsAt,
   isInSand,
-  otherPortalEnd,
-  portalEndAt,
+  portalDestination,
+  portalSideAt,
   rampHeightAt,
   sliderOffset,
   spinnerAngle,
@@ -219,19 +219,32 @@ describe('teleporters', () => {
   const portal: PortalObstacle = {
     kind: 'portal',
     id: 'p',
-    a: { x: 0, z: 0 },
-    b: { x: 5, z: 5 },
+    pair: 0,
+    entry: { x: 0, z: 0 },
+    exit: { x: 5, z: 5 },
     radius: 0.3,
+    twoWay: false,
   };
 
   test('report which end a point is in', () => {
-    assert.equal(portalEndAt(portal, { x: 0.2, z: 0 }), 'a');
-    assert.equal(portalEndAt(portal, { x: 5, z: 4.8 }), 'b');
-    assert.equal(portalEndAt(portal, { x: 1, z: 1 }), null);
+    assert.equal(portalSideAt(portal, { x: 0.2, z: 0 }), 'entry');
+    assert.equal(portalSideAt(portal, { x: 5, z: 4.8 }), 'exit');
+    assert.equal(portalSideAt(portal, { x: 1, z: 1 }), null);
   });
 
-  test('lead to the other end', () => {
-    assert.equal(otherPortalEnd('a'), 'b');
-    assert.equal(otherPortalEnd('b'), 'a');
+  test('send the ball from the entry to the exit only', () => {
+    assert.deepEqual(portalDestination(portal, 'entry'), {
+      side: 'exit',
+      at: portal.exit,
+    });
+    assert.equal(portalDestination(portal, 'exit'), null);
+  });
+
+  test('old two-way pairs lead both ways', () => {
+    const twoWay = { ...portal, twoWay: true };
+    assert.deepEqual(portalDestination(twoWay, 'exit'), {
+      side: 'entry',
+      at: portal.entry,
+    });
   });
 });

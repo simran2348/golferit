@@ -5,7 +5,6 @@ import { MAX_STROKES } from '../../shared/constants/game.ts';
 import { buildCourseFromDesign } from '../../shared/editor/buildCourse.ts';
 import {
   createStarterDesign,
-  withTile,
   type CourseDesign,
 } from '../../shared/editor/design.ts';
 import { validatePublish } from './publishValidation.ts';
@@ -50,10 +49,13 @@ describe('validatePublish', () => {
   });
 
   test('rejects a design that does not build, with the builder message', () => {
-    const broken = withTile(design, 0, 0, 'track');
+    const broken: CourseDesign = {
+      ...design,
+      items: design.items.filter((item) => item.kind !== 'cup'),
+    };
     assert.match(
       String(validatePublish({ design: broken, shots: [putt], penalties: 0 })),
-      /connected in one piece/
+      /exactly one cup/
     );
   });
 

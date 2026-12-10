@@ -8,17 +8,17 @@ import {
 } from 'three';
 import type { Vec2 } from '../../../shared/types/course';
 import type { Updatable } from '../engine/types';
-import { PALETTE } from './materials';
+import { portalColors } from '../../portalColors';
 
 const DURATION = 0.45;
 
 export type TeleportFlash = {
   group: Group;
   updatable: Updatable;
-  trigger: (from: Vec2, to: Vec2) => void;
+  trigger: (from: Vec2, to: Vec2, pair: number) => void;
 };
 
-/** A ring of light that bursts outward at both ends of a teleporter. */
+/** A ring of light, in the pair's colour, bursting out at both ends. */
 export const createTeleportFlash = (): TeleportFlash => {
   const group = new Group();
   group.name = 'teleport-flash';
@@ -26,7 +26,7 @@ export const createTeleportFlash = (): TeleportFlash => {
   geometry.rotateX(-Math.PI / 2);
   const rings = [0, 1].map(() => {
     const material = new MeshBasicMaterial({
-      color: PALETTE.portalGlow,
+      color: '#ffffff',
       transparent: true,
       opacity: 0,
       blending: AdditiveBlending,
@@ -42,11 +42,13 @@ export const createTeleportFlash = (): TeleportFlash => {
 
   return {
     group,
-    trigger: (from, to) => {
+    trigger: (from, to, pair) => {
       age = 0;
+      const { glow } = portalColors(pair);
       [from, to].forEach((point, i) => {
         const r = rings[i];
         if (!r) return;
+        r.material.color.set(glow);
         r.ring.position.set(point.x, 0.06, point.z);
         r.ring.visible = true;
       });

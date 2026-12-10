@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { createStarterDesign, withTile } from './editor/design.ts';
+import { createStarterDesign } from './editor/design.ts';
 import {
   COMMUNITY_COURSE_ID,
   dailyPostData,
@@ -260,7 +260,13 @@ describe('community posts', () => {
     const bad: unknown[] = [
       { ...community, design: { ...design, tiles: 'x' } },
       // Parses, but no longer builds into a playable course.
-      { ...community, design: withTile(design, 0, 0, 'track') },
+      {
+        ...community,
+        design: {
+          ...design,
+          items: design.items.filter((i) => i.kind !== 'cup'),
+        },
+      },
       { ...community, author: '' },
       { ...community, author: 'has spaces' },
       { ...community, author: 7 },

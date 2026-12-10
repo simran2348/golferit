@@ -10,11 +10,14 @@ import {
   NAME_MAX_LENGTH,
   createStarterDesign,
   inGrid,
+  nextPortalSlot,
   parseDesign,
   tileAt,
   tileIndex,
   withTile,
+  withOneWayPortals,
   withoutRetiredItems,
+  type CourseDesign,
   type EditorItem,
 } from './design.ts';
 
@@ -182,5 +185,77 @@ describe('parseDesign', () => {
     );
     assert.equal(parseDesign({ ...valid, items }), null);
     assert.notEqual(parseDesign({ ...valid, items: items.slice(1) }), null);
+  });
+});
+
+describe('one-way teleporters', () => {
+  const design = createStarterDesign();
+  const withItems = (items: EditorItem[]): CourseDesign => ({
+    ...design,
+    items: [...design.items, ...items],
+  });
+  const portal = (
+    col: number,
+    pair: 0 | 1 | 2,
+    end: 'in' | 'out'
+  ): EditorItem => ({ kind: 'portal', col, row: 7, rotation: 0, pair, end });
+
+  test('keep their pair and end through parsing', () => {
+    const parsed = parseDesign(withItems([portal(4, 1, 'out')]));
+    assert.deepEqual(parsed?.items.at(-1), portal(4, 1, 'out'));
+  });
+
+  test('reject a half-labelled or unknown pair', () => {
+    const halfLabelled = {
+      kind: 'portal',
+      col: 4,
+      row: 7,
+      rotation: 0,
+      end: 'in',
+    };
+    const unknownPair = { ...portal(4, 0, 'in'), pair: 3 };
+    for (const bad of [halfLabelled, unknownPair]) {
+      assert.equal(
+        parseDesign({ ...design, items: [...design.items, bad] }),
+        null
+      );
+    }
+  });
+
+  test('hand out purple, then red, then yellow, entry before exit', () => {
+    assert.deepEqual(nextPortalSlot(design), { pair: 0, end: 'in' });
+    assert.deepEqual(nextPortalSlot(withItems([portal(4, 0, 'in')])), {
+      pair: 0,
+      end: 'out',
+    });
+    assert.deepEqual(
+      nextPortalSlot(withItems([portal(4, 0, 'in'), portal(5, 0, 'out')])),
+      { pair: 1, end: 'in' }
+    );
+    // A removed end is handed out again first.
+    assert.deepEqual(
+      nextPortalSlot(withItems([portal(4, 0, 'out'), portal(5, 1, 'in')])),
+      { pair: 0, end: 'in' }
+    );
+    const all = withItems(
+      ([0, 1, 2] as const).flatMap((pair) => [
+        portal(pair * 2, pair, 'in'),
+        portal(pair * 2 + 1, pair, 'out'),
+      ])
+    );
+    assert.equal(nextPortalSlot(all), null);
+  });
+
+  test('old two-way pairs become the purple pair, entry first', () => {
+    const old: EditorItem[] = [
+      { kind: 'portal', col: 4, row: 7, rotation: 0 },
+      { kind: 'portal', col: 5, row: 7, rotation: 0 },
+    ];
+    const converted = withOneWayPortals(withItems(old));
+    assert.deepEqual(converted.items.slice(-2), [
+      { ...old[0], pair: 0, end: 'in' },
+      { ...old[1], pair: 0, end: 'out' },
+    ]);
+    assert.equal(withOneWayPortals(design), design);
   });
 });

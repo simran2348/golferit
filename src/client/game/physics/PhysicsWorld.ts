@@ -226,7 +226,7 @@ export class PhysicsWorld {
   private createGround(course: CourseDefinition, body: RigidBody): void {
     // One slab under the whole course. Cup and water are handled by rules,
     // not holes in the collider: robust and keeps lip-outs predictable.
-    const b = polygonBounds(course.outline);
+    const b = polygonBounds(course.outlines.flat());
     this.world.createCollider(
       ColliderDesc.cuboid(
         (b.maxX - b.minX) / 2 + 1,
@@ -244,7 +244,18 @@ export class PhysicsWorld {
   private createWalls(course: CourseDefinition, body: RigidBody): void {
     const halfHeight = (COLLIDER_WALL_HEIGHT - WALL_BASE_Y) / 2;
     const centerY = WALL_BASE_Y + halfHeight;
-    const segments = buildWallSegments(course.outline, WALL_THICKNESS);
+    for (const outline of course.outlines) {
+      this.createOutlineWalls(outline, body, halfHeight, centerY);
+    }
+  }
+
+  private createOutlineWalls(
+    outline: Vec2[],
+    body: RigidBody,
+    halfHeight: number,
+    centerY: number
+  ): void {
+    const segments = buildWallSegments(outline, WALL_THICKNESS);
 
     for (const segment of segments) {
       this.world.createCollider(

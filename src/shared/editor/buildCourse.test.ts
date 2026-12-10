@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { isPointInPolygon } from '../course/geometry.ts';
+import { isPointInPolygon, offsetPolygon } from '../course/geometry.ts';
 import { boostDirection } from '../course/obstacles.ts';
 import { isBallInWater } from '../course/rules.ts';
 import { buildCourseFromDesign } from './buildCourse.ts';
@@ -13,6 +13,8 @@ import {
   type CourseDesign,
   type EditorItem,
   type ItemKind,
+  type PortalEnd,
+  type PortalPair,
   type Rotation,
 } from './design.ts';
 
@@ -64,11 +66,36 @@ const at = (
   rotation: Rotation = 0
 ): EditorItem => ({ kind, col, row, rotation });
 
+const portal = (
+  col: number,
+  row: number,
+  pair: PortalPair,
+  end: PortalEnd
+): EditorItem => ({ kind: 'portal', col, row, rotation: 0, pair, end });
+
+/** Two-wide lanes down rows 3-11, one per starting column. */
+const lanes = (cols: number[], items: EditorItem[]): CourseDesign => {
+  const tiles: [number, number][] = [];
+  for (const col of cols) {
+    for (let row = 3; row <= 11; row++) tiles.push([col, row], [col + 1, row]);
+  }
+  return designOf(tiles, items);
+};
+
 /** A plain lane: cols 4-5, rows 3-11. */
 const lane = (): CourseDesign => {
   const tiles: [number, number][] = [];
   for (let row = 3; row <= 11; row++) tiles.push([4, row], [5, row]);
   return designOf(tiles, [tee(4, 10), cup(4, 4)]);
+};
+
+/** The lane, with its cup moved onto a lone tile far from it. */
+const cupApart = (): CourseDesign => {
+  const design = withTile(lane(), 0, 0, 'track');
+  return {
+    ...design,
+    items: design.items.map((i) => (i.kind === 'cup' ? cup(0, 0) : i)),
+  };
 };
 
 /** The lane with water painted on some tiles. */
@@ -86,8 +113,10 @@ describe('buildCourseFromDesign', () => {
     const { course } = result;
     assert.equal(course.id, 'starter');
     assert.equal(course.par, design.par);
-    assert.ok(isPointInPolygon(course.tee, course.outline));
-    assert.ok(isPointInPolygon(course.cup, course.outline));
+    assert.equal(course.outlines.length, 1);
+    assert.equal(course.islands.length, 1);
+    assert.ok(isPointInPolygon(course.tee, course.outlines[0]!));
+    assert.ok(isPointInPolygon(course.cup, course.outlines[0]!));
   });
 
   test('turns placed obstacles into course obstacles', () => {
@@ -106,7 +135,7 @@ describe('buildCourseFromDesign', () => {
     assert.deepEqual(kinds.sort(), ['ramp', 'spinner', 'wall']);
   });
 
-  test('builds tunnels, sand, boost pads and a teleporter pair', () => {
+  test('builds tunnels, sand, boost pads and a portal pair', () => {
     const design: CourseDesign = {
       ...lane(),
       items: [
@@ -121,7 +150,7 @@ describe('buildCourseFromDesign', () => {
     const result = buildCourseFromDesign(design, 'new-items');
     assert.ok(result.ok);
     const kinds = result.course.obstacles.map((obstacle) => obstacle.kind);
-    // The two teleporters become one linked obstacle.
+    // The two portals become one linked obstacle.
     assert.deepEqual(kinds.sort(), ['boost', 'portal', 'sand', 'tunnel']);
     const boost = result.course.obstacles.find((o) => o.kind === 'boost');
     assert.ok(boost?.kind === 'boost');
@@ -182,11 +211,19 @@ describe('buildCourseFromDesign', () => {
     );
   });
 
-  test('a lone teleporter', () => {
+  test('a lone portal entry', () => {
+    const design = lane();
+    assertError(
+      { ...design, items: [...design.items, portal(4, 7, 0, 'in')] },
+      /purple portal’s exit/
+    );
+  });
+
+  test('an old, unlabelled lone portal', () => {
     const design = lane();
     assertError(
       { ...design, items: [...design.items, at('portal', 4, 7)] },
-      /Teleporters come in pairs/
+      /Portals come in pairs/
     );
   });
 
@@ -206,8 +243,8 @@ describe('buildCourseFromDesign', () => {
     );
   });
 
-  test('disconnected track', () => {
-    assertError(withTile(lane(), 0, 0, 'track'), /connected in one piece/);
+  test('the cup on a piece of track the tee can’t reach', () => {
+    assertError(cupApart(), /tee and the cup are on separate pieces/);
   });
 
   test('tiles touching only at a corner', () => {
@@ -253,9 +290,234 @@ describe('buildCourseFromDesign', () => {
       ...design,
       items: design.items.filter((i) => i.kind !== 'tee'),
     });
-    const disconnected = errorsOf(withTile(design, 0, 0, 'track'));
+    const disconnected = errorsOf(cupApart());
     assert.equal(noTee.length, 1);
     assert.equal(disconnected.length, 1);
     assert.notEqual(noTee[0], disconnected[0]);
+  });
+});
+
+describe('separate pieces of track', () => {
+  const tees = (from: [number, number], to: [number, number]) => [
+    tee(...from),
+    cup(...to),
+  ];
+
+  test('a portal links the tee’s piece to the cup’s', () => {
+    const result = buildCourseFromDesign(
+      lanes(
+        [1, 8],
+        [
+          ...tees([1, 10], [8, 4]),
+          portal(2, 4, 0, 'in'),
+          portal(9, 10, 0, 'out'),
+        ]
+      ),
+      'split'
+    );
+    assert.ok(result.ok, JSON.stringify(!result.ok && result.errors));
+    const { course } = result;
+    assert.equal(course.outlines.length, 2);
+    // The tee's piece comes first.
+    assert.ok(isPointInPolygon(course.tee, course.outlines[0]!));
+    assert.ok(isPointInPolygon(course.cup, course.outlines[1]!));
+    // Far apart: each floats on its own island.
+    assert.equal(course.islands.length, 2);
+    const link = course.obstacles.find((o) => o.kind === 'portal');
+    assert.ok(link?.kind === 'portal');
+    assert.equal(link.twoWay, false);
+    assert.ok(isPointInPolygon(link.entry, course.outlines[0]!));
+    assert.ok(isPointInPolygon(link.exit, course.outlines[1]!));
+  });
+
+  test('every piece floats on its own island, even one tile apart', () => {
+    const result = buildCourseFromDesign(
+      lanes(
+        [3, 6],
+        [
+          ...tees([3, 10], [6, 4]),
+          portal(4, 4, 0, 'in'),
+          portal(7, 10, 0, 'out'),
+        ]
+      ),
+      'near'
+    );
+    assert.ok(result.ok);
+    const { outlines, islands } = result.course;
+    assert.equal(outlines.length, 2);
+    assert.equal(islands.length, 2);
+    // Each island holds its own piece and none of the other.
+    for (const [i, island] of islands.entries()) {
+      const own = outlines.filter((outline) =>
+        outline.every((p) => isPointInPolygon(p, offsetPolygon(island, 0.01)))
+      );
+      assert.equal(own.length, 1, `island ${i}`);
+    }
+    // Open sky between them: the gap tile's middle is on neither island.
+    const gap = {
+      x:
+        (Math.max(...outlines[0]!.map((p) => p.x)) +
+          Math.min(...outlines[1]!.map((p) => p.x))) /
+        2,
+      z: 0,
+    };
+    assert.ok(!islands.some((island) => isPointInPolygon(gap, island)));
+  });
+
+  test('a piece inside another’s narrow-necked bend shares its island', () => {
+    // A bottle: walls on cols 3 and 7, a floor on row 10 and lips on row 2
+    // leaving a one-tile neck. The grass closes over the neck.
+    const tiles: [number, number][] = [];
+    for (let row = 2; row <= 10; row++) tiles.push([3, row], [7, row]);
+    tiles.push([4, 10], [5, 10], [6, 10], [4, 2], [6, 2]);
+    tiles.push([5, 6], [5, 7]);
+    const result = buildCourseFromDesign(
+      designOf(tiles, [
+        tee(3, 9),
+        cup(5, 6),
+        portal(3, 3, 0, 'in'),
+        portal(5, 7, 0, 'out'),
+      ]),
+      'nested'
+    );
+    assert.ok(result.ok, JSON.stringify(!result.ok && result.errors));
+    assert.equal(result.course.outlines.length, 2);
+    assert.equal(result.course.islands.length, 1);
+  });
+
+  test('an entry on the cup’s side points the wrong way', () => {
+    assertError(
+      lanes(
+        [1, 8],
+        [
+          ...tees([1, 10], [8, 4]),
+          portal(9, 10, 0, 'in'),
+          portal(2, 4, 0, 'out'),
+        ]
+      ),
+      /purple portal points the wrong way/
+    );
+  });
+
+  test('pieces with no portal between them', () => {
+    assertError(
+      lanes([1, 8], tees([1, 10], [8, 4])),
+      /separate pieces of track/
+    );
+  });
+
+  test('a chain of portals through a middle piece', () => {
+    const result = buildCourseFromDesign(
+      lanes(
+        [0, 5, 10],
+        [
+          ...tees([0, 10], [11, 4]),
+          portal(1, 4, 0, 'in'),
+          portal(5, 10, 0, 'out'),
+          portal(6, 4, 1, 'in'),
+          portal(10, 10, 1, 'out'),
+        ]
+      ),
+      'chain'
+    );
+    assert.ok(result.ok, JSON.stringify(!result.ok && result.errors));
+    assert.equal(result.course.outlines.length, 3);
+    assert.deepEqual(
+      result.course.obstacles.map((o) => o.kind === 'portal' && o.pair),
+      [0, 1]
+    );
+  });
+
+  test('a portal into a piece with no way on', () => {
+    assertError(
+      lanes(
+        [0, 5, 10],
+        [
+          ...tees([0, 10], [11, 4]),
+          portal(1, 4, 0, 'in'),
+          portal(10, 10, 0, 'out'),
+          portal(1, 7, 1, 'in'),
+          portal(5, 10, 1, 'out'),
+        ]
+      ),
+      /red portal leads to a dead end/
+    );
+  });
+
+  test('one portal from the tee’s piece to the cup’s is enough', () => {
+    // The middle piece has nothing on it and nothing leads there.
+    const result = buildCourseFromDesign(
+      lanes(
+        [0, 5, 10],
+        [
+          ...tees([0, 10], [11, 4]),
+          portal(1, 4, 0, 'in'),
+          portal(10, 10, 0, 'out'),
+        ]
+      ),
+      'skip-middle'
+    );
+    assert.ok(result.ok, JSON.stringify(!result.ok && result.errors));
+    assert.equal(result.course.outlines.length, 3);
+  });
+
+  test('a piece nothing leads to, even with a portal out of it', () => {
+    const result = buildCourseFromDesign(
+      lanes(
+        [0, 5, 10],
+        [
+          ...tees([0, 10], [11, 4]),
+          portal(1, 4, 0, 'in'),
+          portal(10, 10, 0, 'out'),
+          portal(5, 10, 1, 'in'),
+          portal(11, 7, 1, 'out'),
+        ]
+      ),
+      'unreached'
+    );
+    assert.ok(result.ok, JSON.stringify(!result.ok && result.errors));
+  });
+
+  test('a stray tile of track on its own', () => {
+    const result = buildCourseFromDesign(
+      withTile(lane(), 0, 0, 'track'),
+      'stray'
+    );
+    assert.ok(result.ok);
+    assert.equal(result.course.outlines.length, 2);
+  });
+
+  test('a one-way shortcut within one piece', () => {
+    const design = lane();
+    const result = buildCourseFromDesign(
+      {
+        ...design,
+        items: [
+          ...design.items,
+          portal(5, 10, 2, 'in'),
+          portal(5, 5, 2, 'out'),
+        ],
+      },
+      'shortcut'
+    );
+    assert.ok(result.ok);
+    const link = result.course.obstacles.find((o) => o.kind === 'portal');
+    assert.ok(link?.kind === 'portal');
+    assert.equal(link.pair, 2);
+  });
+
+  test('an old unlabelled pair still works both ways', () => {
+    const design = lane();
+    const result = buildCourseFromDesign(
+      {
+        ...design,
+        items: [...design.items, at('portal', 5, 9), at('portal', 5, 4)],
+      },
+      'legacy'
+    );
+    assert.ok(result.ok);
+    const link = result.course.obstacles.find((o) => o.kind === 'portal');
+    assert.ok(link?.kind === 'portal');
+    assert.equal(link.twoWay, true);
   });
 });

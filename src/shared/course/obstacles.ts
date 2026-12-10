@@ -128,17 +128,28 @@ export const boostVelocity = (boost: BoostObstacle, velocity: Vec2): Vec2 => {
   };
 };
 
-export type PortalEnd = 'a' | 'b';
+export type PortalSide = 'entry' | 'exit';
 
 /** Which end of a teleporter pair the point is in, if any. */
-export const portalEndAt = (
+export const portalSideAt = (
   portal: PortalObstacle,
   point: Vec2
-): PortalEnd | null => {
+): PortalSide | null => {
   const within = (end: Vec2) =>
     Math.hypot(point.x - end.x, point.z - end.z) <= portal.radius;
-  return within(portal.a) ? 'a' : within(portal.b) ? 'b' : null;
+  return within(portal.entry) ? 'entry' : within(portal.exit) ? 'exit' : null;
 };
 
-export const otherPortalEnd = (end: PortalEnd): PortalEnd =>
-  end === 'a' ? 'b' : 'a';
+/**
+ * Where a ball at this end of the pair comes out, or null if this end
+ * doesn't send it anywhere (the exit of a one-way pair).
+ */
+export const portalDestination = (
+  portal: PortalObstacle,
+  side: PortalSide
+): { side: PortalSide; at: Vec2 } | null =>
+  side === 'entry'
+    ? { side: 'exit', at: portal.exit }
+    : portal.twoWay
+      ? { side: 'entry', at: portal.entry }
+      : null;

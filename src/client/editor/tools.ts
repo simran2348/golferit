@@ -1,13 +1,15 @@
 import {
   MAX_ITEMS,
   ORIENTATIONS,
-  PORTAL_COUNT,
+  PORTAL_NAMES,
   itemTile,
+  nextPortalSlot,
   UNIQUE_ITEMS,
   inGrid,
   tileAt,
   withTile,
   type CourseDesign,
+  type EditorItem,
   type ItemKind,
   type Rotation,
 } from '../../shared/editor/design';
@@ -86,8 +88,8 @@ export const OBSTACLE_TOOLS: readonly ToolInfo[] = [
   },
   {
     id: 'portal',
-    label: 'Teleport',
-    hint: 'Place two. In one, out the other.',
+    label: 'Portal',
+    hint: 'Place an entry, then its exit. Up to three pairs.',
     drag: false,
   },
   {
@@ -111,6 +113,56 @@ export const OBSTACLE_TOOLS: readonly ToolInfo[] = [
 ];
 
 export const TOOLS: readonly ToolInfo[] = [...EDIT_TOOLS, ...OBSTACLE_TOOLS];
+
+/**
+ * What the portal tool does next: the colour and end it places, and how
+ * to flip a pair. Entries go on the tee's side, exits on the cup's.
+ */
+export const portalHint = (design: CourseDesign): string => {
+  const slot = nextPortalSlot(design);
+  if (!slot) {
+    return 'All three pairs are placed. Tap one to swap its entry and exit.';
+  }
+  const name = PORTAL_NAMES[slot.pair];
+  return slot.end === 'in'
+    ? `Next: the ${name} entry. The ball goes in here (tee side). Tap a placed one to swap its ends.`
+    : `Next: the ${name} exit. The ball comes out here (cup side).`;
+};
+
+/** Tap a portal to swap its pair's ends; tap elsewhere to place the next. */
+const placePortal = (
+  design: CourseDesign,
+  itemHere: EditorItem | undefined,
+  col: number,
+  row: number
+): CourseDesign => {
+  if (itemHere?.kind === 'portal') {
+    const { pair } = itemHere;
+    if (pair === undefined) return design;
+    return {
+      ...design,
+      items: design.items.map((i) =>
+        i.kind === 'portal' && i.pair === pair
+          ? { ...i, end: i.end === 'in' ? 'out' : 'in' }
+          : i
+      ),
+    };
+  }
+  const items = design.items.filter((i) => i !== itemHere);
+  const slot = nextPortalSlot({ ...design, items });
+  if (!slot || items.length >= MAX_ITEMS) return design;
+  const base =
+    tileAt(design, col, row) === 'track'
+      ? design
+      : withTile(design, col, row, 'track');
+  return {
+    ...base,
+    items: [
+      ...items,
+      { kind: 'portal', col, row, rotation: 0, pair: slot.pair, end: slot.end },
+    ],
+  };
+};
 
 const nextRotation = (kind: ItemKind, rotation: Rotation): Rotation => {
   const next = (rotation + 1) % ORIENTATIONS[kind];
@@ -143,6 +195,7 @@ export const applyTool = (
         : withTile(design, col, row, 'empty');
     default: {
       if (!strokeStart) return design;
+      if (tool === 'portal') return placePortal(design, itemHere, col, row);
       if (itemHere?.kind === tool) {
         if (ORIENTATIONS[tool] < 2) return design;
         return {
@@ -156,12 +209,6 @@ export const applyTool = (
       }
       let items = design.items.filter((i) => i !== itemHere);
       if (UNIQUE_ITEMS.has(tool)) items = items.filter((i) => i.kind !== tool);
-      if (
-        tool === 'portal' &&
-        items.filter((i) => i.kind === 'portal').length >= PORTAL_COUNT
-      ) {
-        return design;
-      }
       if (items.length >= MAX_ITEMS) return design;
       items = [...items, { kind: tool, col, row, rotation: 0 }];
       // Placing an item lays the tile it needs (track, or water for bridges).

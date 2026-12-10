@@ -13,7 +13,7 @@ Every day a new **Daily Challenge** post appears with a player's course the mode
    - Water or out of bounds costs **+1 stroke**, and the ball goes back to where you shot from.
    - Moving obstacles (windmill blades, sliders, spinners) can block your shot, so timing matters.
    - On a bridge you're safe; roll off it and you're in the water.
-   - Sand slows the ball right down. Boost pads push it along their arrows. Roll into a teleporter and the ball pops out of its twin, still moving the same way.
+   - Sand slows the ball right down. Boost pads push it along their arrows. Roll into a portal's swirling entry and the ball pops out of its glowing exit of the same colour, still moving the same way. Portals only work one way.
    - The hole ends after 10 strokes.
 4. Use the **+ / −** buttons to zoom. Zoomed in, the camera follows the ball; **⤢** shows the whole course again. Buttons are used instead of pinch so a zoom can never be mistaken for a putt.
 5. Your score is saved if you're logged in to Reddit. Tap 🏆 on the post to see the leaderboard. In the game, **360°** (under 🏆) shows the course on its own: drag to spin, pinch or scroll to zoom. Windmills and tunnels turn see-through as the ball reaches them, so you can follow it through. The result popup shows the top 10 and a comment box, pre-filled with your score and yours to edit. It's posted from your account as a reply under the app's pinned score comment on that post (created on the first score), never as a top-level comment, and only once per finished round.
@@ -36,10 +36,12 @@ Every day a new **Daily Challenge** post appears with a player's course the mode
 Tap **🛠 Build your own course** on any Golferit post to open the editor.
 
 - **Paint** track and water on a 15 × 15 grid. Walls are generated around the track automatically.
-- **Place** the tee, the cup and obstacles: bumpers, angled walls, tunnels, boost pads, teleporters, spinners, windmills and sliders, plus bridges (on water) and sand traps. Tap a placed obstacle again to turn it. Teleporters come as one pair.
+- **Place** the tee, the cup and obstacles: bumpers, angled walls, tunnels, boost pads, portals, spinners, windmills and sliders, plus bridges (on water) and sand traps. Tap a placed obstacle again to turn it.
+- **Portals** come in up to three one-way pairs: purple, then red, then yellow. Each tap with the tool places the next one, entry first, then its exit; a dashed arrow shows where each entry leads. Tap a placed portal to swap its pair's entry and exit.
+- **Separate pieces of track** are allowed when portals link them: entries on the tee's side, exits on the cup's side. Extra pieces nothing leads to are fine, but a portal can't lead to a dead end (a piece the ball can't get to the cup from). Each piece floats on its own island with open sky around it, even when the pieces are only a tile apart.
 - **3D** shows the course from any angle, with a **▶ Test** button to play it straight away.
 - **Undo** steps back one stroke at a time. Drafts **autosave to the server** (one per player), so they survive app updates and follow you across devices.
-- The status bar explains anything that would stop the course from working: no tee or cup, disconnected track, tiles touching only at a corner, track surrounding empty space, and so on.
+- The status bar explains anything that would stop the course from working: no tee or cup, pieces of track not linked by portals, a portal pointing the wrong way, tiles touching only at a corner, track surrounding empty space, and so on.
 - **▶ Test** plays the draft in the real 3D engine. Nothing is submitted to any leaderboard. Sink the ball to **verify** the course; any edit clears the verification.
 - **Publish** appears once you've sunk the ball, both in the result popup and in the editor. Name the course there (the button stays disabled until you do), then choose: a **community course** (posted right away from your account, with its own leaderboard) or a **daily challenge** (reviewed by the moderators first).
 
@@ -117,7 +119,7 @@ Source files import without extensions (`./geometry`). `tools/test-resolve.mjs` 
 | `shared/daily.ts`                    | UTC date keys, post data, own dailies, streak rules                |
 | `shared/course/rules.ts`             | Cup capture, bridges, water, out of bounds, stroke limit, labels   |
 | `shared/course/geometry.ts`          | Point in polygon, area, bounds, offsets, wall segments             |
-| `shared/course/obstacles.ts`         | Moving-obstacle timing, ramp height, sand, boost pads, teleporters |
+| `shared/course/obstacles.ts`         | Moving-obstacle timing, ramp height, sand, boost pads, portals |
 | `shared/editor/design.ts`            | Grid helpers, immutability, starter design, `parseDesign` rejects  |
 | `shared/editor/buildCourse.ts`       | Every item builds; bridges join; each invalid design has its error |
 | `server/services/roundValidation.ts` | Request parsing, round plausibility checks                         |

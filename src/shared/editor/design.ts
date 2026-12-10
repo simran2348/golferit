@@ -40,11 +40,24 @@ export type ItemKind =
   | 'boost'
   | 'portal';
 
+/** Teleporter pairs, in the order the editor hands them out. */
+export const PORTAL_PAIRS = 3;
+export const PORTAL_NAMES = ['purple', 'red', 'yellow'] as const;
+export type PortalPair = 0 | 1 | 2;
+/** The ball goes in at `in` and comes out at `out` (never the other way). */
+export type PortalEnd = 'in' | 'out';
+
 export type EditorItem = {
   kind: ItemKind;
   col: number;
   row: number;
   rotation: Rotation;
+  /**
+   * Teleporters only: which pair, and which end. Missing on courses from
+   * before one-way teleporters, whose single pair works both ways.
+   */
+  pair?: PortalPair;
+  end?: PortalEnd;
 };
 
 export type CourseDesign = {
@@ -91,8 +104,6 @@ export const withoutRetiredItems = (design: CourseDesign): CourseDesign =>
         items: design.items.filter((i) => !RETIRED_ITEMS.has(i.kind)),
       }
     : design;
-/** Teleporters come as one linked pair. */
-export const PORTAL_COUNT = 2;
 /** Bridges sit on water; every other item sits on track. */
 export const itemTile = (kind: ItemKind): TileKind =>
   kind === 'bridge' ? 'water' : 'track';
@@ -185,6 +196,12 @@ const isItemKind = (value: unknown): value is ItemKind =>
 const isRotation = (value: unknown): value is Rotation =>
   value === 0 || value === 1 || value === 2 || value === 3;
 
+const isPortalPair = (value: unknown): value is PortalPair =>
+  value === 0 || value === 1 || value === 2;
+
+const isPortalEnd = (value: unknown): value is PortalEnd =>
+  value === 'in' || value === 'out';
+
 const parseItem = (value: unknown): EditorItem | null => {
   if (typeof value !== 'object' || value === null) return null;
   if (!('kind' in value) || !isItemKind(value.kind)) return null;
@@ -194,7 +211,52 @@ const parseItem = (value: unknown): EditorItem | null => {
   const col = Number(value.col);
   const row = Number(value.row);
   if (!inGrid(col, row)) return null;
-  return { kind: value.kind, col, row, rotation: value.rotation };
+  const item: EditorItem = {
+    kind: value.kind,
+    col,
+    row,
+    rotation: value.rotation,
+  };
+  if (item.kind !== 'portal' || !('end' in value)) return item;
+  // A one-way teleporter end: both fields, or the item is malformed.
+  if (!isPortalEnd(value.end)) return null;
+  if (!('pair' in value) || !isPortalPair(value.pair)) return null;
+  return { ...item, pair: value.pair, end: value.end };
+};
+
+/** The teleporter end the editor places next, or null when all are down. */
+export const nextPortalSlot = (
+  design: CourseDesign
+): { pair: PortalPair; end: PortalEnd } | null => {
+  const has = (pair: PortalPair, end: PortalEnd) =>
+    design.items.some(
+      (i) => i.kind === 'portal' && i.pair === pair && i.end === end
+    );
+  for (const pair of [0, 1, 2] satisfies PortalPair[]) {
+    if (!has(pair, 'in')) return { pair, end: 'in' };
+    if (!has(pair, 'out')) return { pair, end: 'out' };
+  }
+  return null;
+};
+
+/**
+ * Old two-way teleporters (no pair or end) become the purple pair, entry
+ * first, so the editor can work with them. Published posts keep theirs.
+ */
+export const withOneWayPortals = (design: CourseDesign): CourseDesign => {
+  if (!design.items.some((i) => i.kind === 'portal' && i.end === undefined)) {
+    return design;
+  }
+  let placed = 0;
+  return {
+    ...design,
+    items: design.items.flatMap((item): EditorItem[] => {
+      if (item.kind !== 'portal' || item.end !== undefined) return [item];
+      placed += 1;
+      if (placed > 2) return [];
+      return [{ ...item, pair: 0, end: placed === 1 ? 'in' : 'out' }];
+    }),
+  };
 };
 
 /**

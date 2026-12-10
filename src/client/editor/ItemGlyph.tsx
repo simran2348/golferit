@@ -1,8 +1,10 @@
 import {
   ORIENTATIONS,
   type ItemKind,
+  type PortalEnd,
   type Rotation,
 } from '../../shared/editor/design';
+import { portalColors } from '../portalColors';
 
 type ItemGlyphProps = {
   kind: ItemKind;
@@ -10,6 +12,60 @@ type ItemGlyphProps = {
   /** Top-left of the 10×10 cell in SVG units. */
   x: number;
   y: number;
+  /** Teleporters: which pair (colour) and which end. */
+  pair?: number | undefined;
+  end?: PortalEnd | undefined;
+};
+
+/**
+ * Entry: a dark hole with light swirling into it. Exit: a bright disc with
+ * arrows pointing out, where the ball pops back up.
+ */
+const PortalGlyph = ({ pair, exit }: { pair: number; exit: boolean }) => {
+  const c = portalColors(pair);
+  return exit ? (
+    <>
+      <circle cx={5} cy={5} r={4.5} fill={c.ring} opacity={0.35} />
+      <circle
+        cx={5}
+        cy={5}
+        r={3.7}
+        fill={c.glow}
+        stroke={c.ring}
+        strokeWidth={1}
+      />
+      <g fill={c.ring}>
+        {[0, 90, 180, 270].map((angle) => (
+          <path
+            key={angle}
+            d="M5 1.9 L6 3.2 L4 3.2 Z"
+            transform={`rotate(${angle} 5 5)`}
+          />
+        ))}
+      </g>
+      <circle cx={5} cy={5} r={1} fill="#fff" />
+    </>
+  ) : (
+    <>
+      <circle cx={5} cy={5} r={3.8} fill={c.core} />
+      <circle
+        cx={5}
+        cy={5}
+        r={3.8}
+        fill="none"
+        stroke={c.ring}
+        strokeWidth={1}
+      />
+      <path
+        d="M5 1.9 A3.1 3.1 0 0 1 8.1 5 M5 8.1 A3.1 3.1 0 0 1 1.9 5 M7 3.6 A1.8 1.8 0 0 1 6.4 6.4 M3 6.4 A1.8 1.8 0 0 1 3.6 3.6"
+        stroke={c.glow}
+        strokeWidth={0.6}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <circle cx={5} cy={5} r={0.9} fill="#000" />
+    </>
+  );
 };
 
 /** Spinner rotation flips the spin direction (mirror), it doesn't turn. */
@@ -26,7 +82,14 @@ const glyphTransform = (kind: ItemKind, rotation: Rotation) =>
  * Top-down icon for an item, drawn in a 10×10 box. Rotation is clockwise
  * quarter turns; the arrow/tunnel shows which way the ball travels.
  */
-export const ItemGlyph = ({ kind, rotation, x, y }: ItemGlyphProps) => (
+export const ItemGlyph = ({
+  kind,
+  rotation,
+  x,
+  y,
+  pair,
+  end,
+}: ItemGlyphProps) => (
   <g transform={`translate(${x} ${y}) ${glyphTransform(kind, rotation)}`}>
     {kind === 'ramp' ? (
       <>
@@ -160,24 +223,7 @@ export const ItemGlyph = ({ kind, rotation, x, y }: ItemGlyphProps) => (
         </g>
       </>
     ) : kind === 'portal' ? (
-      <>
-        <circle cx={5} cy={5} r={3.8} fill="#2b1450" />
-        <circle
-          cx={5}
-          cy={5}
-          r={3.8}
-          fill="none"
-          stroke="#b07cff"
-          strokeWidth={1}
-        />
-        <path
-          d="M5 2.4 A2.6 2.6 0 0 1 7.6 5 M5 7.6 A2.6 2.6 0 0 1 2.4 5"
-          stroke="#e7d6ff"
-          strokeWidth={0.6}
-          fill="none"
-        />
-        <circle cx={5} cy={5} r={0.8} fill="#e7d6ff" />
-      </>
+      <PortalGlyph pair={pair ?? 0} exit={end === 'out'} />
     ) : kind === 'tee' ? (
       <>
         <rect x={1.5} y={1.5} width={7} height={7} rx={1.5} fill="#2f7a2a" />

@@ -1,10 +1,12 @@
 import {
   GRID_COLS,
   GRID_ROWS,
+  PORTAL_PAIRS,
   tileAt,
   type CourseDesign,
   type TileKind,
 } from '../../shared/editor/design';
+import { portalColors } from '../portalColors';
 import { ItemGlyph } from './ItemGlyph';
 
 /** Grid lines: a darker shade of each tile colour so every cell reads. */
@@ -67,6 +69,48 @@ export const DesignMap = ({
     }
   }
 
+  // A dashed arrow from each teleporter entry to its exit.
+  const links = [];
+  for (let pair = 0; pair < PORTAL_PAIRS; pair++) {
+    const ends = design.items.filter(
+      (i) => i.kind === 'portal' && i.pair === pair
+    );
+    const entry = ends.find((i) => i.end === 'in');
+    const exit = ends.find((i) => i.end === 'out');
+    if (!entry || !exit) continue;
+    const ax = (entry.col + 0.5) * cw;
+    const ay = (entry.row + 0.5) * ch;
+    const bx = (exit.col + 0.5) * cw;
+    const by = (exit.row + 0.5) * ch;
+    const length = Math.hypot(bx - ax, by - ay);
+    const gap = 4.8 * unit;
+    if (length < gap * 2.5) continue;
+    const ux = (bx - ax) / length;
+    const uy = (by - ay) / length;
+    const tipX = bx - ux * gap;
+    const tipY = by - uy * gap;
+    const head = 2.4 * unit;
+    const color = portalColors(pair).ring;
+    links.push(
+      <g key={pair} opacity={0.9}>
+        <line
+          x1={ax + ux * gap}
+          y1={ay + uy * gap}
+          x2={tipX - ux * head * 0.6}
+          y2={tipY - uy * head * 0.6}
+          stroke={color}
+          strokeWidth={0.9 * unit}
+          strokeDasharray={`${2 * unit} ${1.4 * unit}`}
+          strokeLinecap="round"
+        />
+        <path
+          d={`M${tipX} ${tipY} L${tipX - ux * head - uy * head * 0.6} ${tipY - uy * head + ux * head * 0.6} L${tipX - ux * head + uy * head * 0.6} ${tipY - uy * head - ux * head * 0.6} Z`}
+          fill={color}
+        />
+      </g>
+    );
+  }
+
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
@@ -84,6 +128,7 @@ export const DesignMap = ({
         strokeLinecap="square"
         fill="none"
       />
+      {links}
       {design.items.map((item) =>
         item.kind === 'wall' ? (
           // Corner to corner of the real (possibly stretched) cell.
@@ -102,7 +147,14 @@ export const DesignMap = ({
             key={`${item.kind}-${item.col}-${item.row}`}
             transform={`translate(${(item.col + 0.5) * cw} ${(item.row + 0.5) * ch}) scale(${unit}) translate(-5 -5)`}
           >
-            <ItemGlyph kind={item.kind} rotation={item.rotation} x={0} y={0} />
+            <ItemGlyph
+              kind={item.kind}
+              rotation={item.rotation}
+              x={0}
+              y={0}
+              pair={item.pair}
+              end={item.end}
+            />
           </g>
         )
       )}

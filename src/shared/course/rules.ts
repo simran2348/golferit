@@ -42,10 +42,14 @@ export const isBallInWater = (
   course.water.some((pond) => isPointInPolygon(position, pond.outline)) &&
   !course.bridges.some((bridge) => isOnBridge(position, bridge));
 
+/** Ball centre over any piece of track. */
+export const isOnTrack = (position: Vec2, course: CourseDefinition): boolean =>
+  course.outlines.some((outline) => isPointInPolygon(position, outline));
+
 export const isBallOutOfBounds = (
   position: Vec2 & { y: number },
   course: CourseDefinition
-): boolean => position.y < -1 || !isPointInPolygon(position, course.outline);
+): boolean => position.y < -1 || !isOnTrack(position, course);
 
 /** Map shot power (0..1) to launch speed. Slight curve gives finer short putts. */
 export const shotSpeedForPower = (power: number): number =>
