@@ -8,6 +8,8 @@ export type PlayerState =
       username: string | null;
       best: ScoreEntry | null;
       streak: StreakInfo | null;
+      /** Offer the Join button (logged in, not a mod, not joined yet). */
+      canJoin: boolean;
     }
   | { status: 'error' };
 
@@ -37,6 +39,7 @@ export const usePlayer = (): PlayerState => {
           username: data.username,
           best: data.best,
           streak: data.streak,
+          canJoin: data.canJoin === true,
         });
       } catch (err) {
         if (controller.signal.aborted) return;

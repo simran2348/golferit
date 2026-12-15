@@ -19,7 +19,15 @@ export type InitResponse = {
   best: ScoreEntry | null;
   /** Null when logged out. */
   streak: StreakInfo | null;
+  /**
+   * Show the Join button: logged in, not a moderator, and not yet joined
+   * through it.
+   */
+  canJoin: boolean;
 };
+
+/** The player joined the subreddit (or already was a member). */
+export type JoinResponse = { type: 'joined' };
 
 export type ErrorCode =
   | 'unauthenticated'

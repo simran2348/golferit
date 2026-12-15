@@ -1,6 +1,6 @@
 import './index.css';
 
-import { context, requestExpandedMode } from '@devvit/web/client';
+import { context, requestExpandedMode, showToast } from '@devvit/web/client';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { playablePost, postLabel } from '../shared/daily';
@@ -9,7 +9,12 @@ import { CourseSnapshot } from './components/CourseSnapshot';
 import { loadSnapshot } from './game/engine/loadSnapshot';
 import { LeaderboardPanel } from './components/LeaderboardPanel';
 import { usePlayer } from './hooks/usePlayer';
-import { fetchLeaderboard, fetchReviewStatus } from './services/api';
+import {
+  ApiError,
+  fetchLeaderboard,
+  fetchReviewStatus,
+  joinSubreddit,
+} from './services/api';
 
 /** The name, with a golf ball for the dot of the "i". */
 
@@ -72,10 +77,46 @@ const ReviewButton = () => {
 };
 
 /**
+ * Players who aren't members yet: a shiny green Join. Subscribes them as
+ * themselves, only on this tap.
+ */
+const JoinButton = ({ onJoined }: { onJoined: () => void }) => {
+  const [busy, setBusy] = useState(false);
+  const join = async () => {
+    setBusy(true);
+    try {
+      await joinSubreddit();
+      showToast({
+        text: `Welcome to r/${context.subredditName}!`,
+        appearance: 'success',
+      });
+      onJoined();
+    } catch (error) {
+      showToast(
+        error instanceof ApiError && error.code === 'unauthenticated'
+          ? 'Log in to join'
+          : 'Could not join right now. Try again.'
+      );
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className="shine cursor-pointer rounded-full bg-gradient-to-b from-emerald-300 via-emerald-500 to-emerald-600 px-5 py-2 text-base font-extrabold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_0_#047857] [text-shadow:0_1px_0_rgb(4_120_87/0.6)] transition hover:brightness-110 active:translate-y-0.5 active:shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_1px_0_#047857] disabled:cursor-default disabled:opacity-80"
+      onClick={() => void join()}
+    >
+      {busy ? 'Joining…' : `Join r/${context.subredditName}`}
+    </button>
+  );
+};
+
+/**
  * Inline feed view. Kept light: Three.js loads only after the page is up, for
  * one frame. Top to bottom: title, hole, a still 3D picture of the course,
- * then Play. Scores open from the 🏆 at the top right. The editor sits behind the 🛠 at the bottom
- * right.
+ * then Play (and Join for players who aren't members yet). Scores open from
+ * the 🏆 at the top right; the editor sits behind the 🛠 just below it.
  */
 export const Splash = () => {
   // Null on posts made with the removed built-in holes.
@@ -86,6 +127,7 @@ export const Splash = () => {
     null
   );
   const [leaderboardError, setLeaderboardError] = useState(false);
+  const [joined, setJoined] = useState(false);
 
   const loadLeaderboard = () => {
     fetchLeaderboard().then(
@@ -146,13 +188,16 @@ export const Splash = () => {
             Play
           </button>
         ) : null}
+        {player.status === 'ready' && player.canJoin && !joined ? (
+          <JoinButton onJoined={() => setJoined(true)} />
+        ) : null}
         {player.status === 'ready' && player.username ? <ReviewButton /> : null}
       </div>
       <button
         type="button"
         aria-label="Build your own course"
         title="Build your own course"
-        className="absolute right-3 bottom-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/85 text-base shadow transition hover:bg-white"
+        className="absolute top-16 right-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/85 text-base shadow transition hover:bg-white"
         onClick={(e) => requestExpandedMode(e.nativeEvent, 'editor')}
       >
         <span aria-hidden="true">🛠</span>

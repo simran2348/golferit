@@ -6,11 +6,13 @@ import {
   type ErrorCode,
   type ErrorResponse,
   type InitResponse,
+  type JoinResponse,
   type StartRoundResponse,
   type SubmitRoundResponse,
 } from '../../shared/api';
 import { isOwnDaily, utcDateKey } from '../../shared/daily';
 import { getCurrentPost } from '../services/courses';
+import { canOfferJoin, joinSubreddit } from '../services/membership';
 import { postScoreReply } from '../services/scoreThread';
 import {
   getLeaderboard,
@@ -59,10 +61,11 @@ api.get('/init', async (c) => {
   if (!postId) return fail(c, 'invalid', 'postId missing from context');
   try {
     const today = utcDateKey(new Date());
-    const [username, best, streak] = await Promise.all([
+    const [username, best, streak, canJoin] = await Promise.all([
       reddit.getCurrentUsername(),
       userId ? getPersonalBest(postId, userId) : null,
       userId ? getStreak(userId, today) : null,
+      canOfferJoin(userId),
     ]);
     return c.json<InitResponse>({
       type: 'init',
@@ -71,10 +74,24 @@ api.get('/init', async (c) => {
       post: getCurrentPost()?.post ?? null,
       best,
       streak,
+      canJoin,
     });
   } catch (error) {
     console.error(`Init failed for post ${postId}:`, error);
     return fail(c, 'server', `Initialization failed: ${describe(error)}`);
+  }
+});
+
+/** Join this subreddit, as the user who tapped Join. */
+api.post('/join', async (c) => {
+  const { userId } = context;
+  if (!userId) return fail(c, 'unauthenticated', 'Log in to join');
+  try {
+    await joinSubreddit(userId);
+    return c.json<JoinResponse>({ type: 'joined' });
+  } catch (error) {
+    console.error(`Join failed for ${userId}:`, error);
+    return fail(c, 'server', 'Could not join right now. Try again.');
   }
 });
 

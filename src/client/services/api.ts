@@ -3,6 +3,7 @@ import type {
   CommentScoreResponse,
   DraftResponse,
   ErrorCode,
+  JoinResponse,
   PublishRequest,
   ReviewDecisionRequest,
   ReviewDecisionResponse,
@@ -155,6 +156,11 @@ const isReviewList = (v: unknown): v is ReviewListResponse =>
   Array.isArray(v.queue);
 const isReviewDecided = (v: unknown): v is ReviewDecisionResponse =>
   hasType(v, 'reviewDecided') && 'notified' in v;
+
+const isJoined = (v: unknown): v is JoinResponse => hasType(v, 'joined');
+
+/** Join this subreddit as the current user (only ever on their tap). */
+export const joinSubreddit = () => request('/api/join', isJoined, postJson({}));
 
 export const fetchReviewStatus = () =>
   request('/api/review/status', isReviewStatus);

@@ -18,6 +18,8 @@ Every day a new **Daily Challenge** post appears with a player's course the mode
 4. Use the **+ / −** buttons to zoom. Zoomed in, the camera follows the ball; **⤢** shows the whole course again. Buttons are used instead of pinch so a zoom can never be mistaken for a putt.
 5. Your score is saved if you're logged in to Reddit. Tap 🏆 on the post to see the leaderboard. In the game, **360°** (under 🏆) shows the course on its own: drag to spin, pinch or scroll to zoom. Windmills and tunnels turn see-through as the ball reaches them, so you can follow it through. The result popup shows the top 10 and a comment box, pre-filled with your score and yours to edit. It's posted from your account as a reply under the app's pinned score comment on that post (created on the first score), never as a top-level comment, and only once per finished round.
 
+**Join:** logged-in players who aren't moderators see a green **Join r/<subreddit>** button next to Play on the post. Tapping it subscribes them to the subreddit the post is in, from their own account, and only on that tap. Reddit doesn't let apps check who is subscribed, so the app remembers who joined through the button and stops showing it to them. Players who joined some other way see it once; tapping it then does nothing on Reddit's side and hides it.
+
 **Daily streak:** finish the day's challenge on that day (UTC) to extend your streak 🔥. Replaying the same day doesn't add to it, older dailies and community courses don't count, and missing a daily resets it. Days with no daily (paused by the moderators) don't break a streak.
 
 **Ranking:** fewest strokes first, then fastest time. The timer starts at your first putt and stops when the ball drops in.
@@ -33,7 +35,7 @@ Every day a new **Daily Challenge** post appears with a player's course the mode
 
 ## Course editor
 
-Tap **🛠 Build your own course** on any Golferit post to open the editor.
+Tap **🛠 Build your own course** (under the 🏆) on any Golferit post to open the editor.
 
 - **Paint** track and water on a 15 × 15 grid. Walls are generated around the track automatically.
 - **Place** the tee, the cup and obstacles: bumpers, angled walls, tunnels, boost pads, portals, spinners, windmills and sliders, plus bridges (on water) and sand traps. Tap a placed obstacle again to turn it.
